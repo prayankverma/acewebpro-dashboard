@@ -73,7 +73,7 @@ function reminders(r){
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
 function pill(r,k){let v=r.data[k];return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
 function table(headers,body){return '<div class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
-function historyCells([k,a,b,t,actor]){return [esc(k==="companyLogo"?"Company logo":labels[k]||k),esc(a||'-'),esc(b||'-'),date(t),esc(actor||'Not recorded')]}
+function historyCells([k,a,b,t,actor]){return [esc(k==="companyLogo"?"Company logo":labels[k]||k),esc(a||'-'),esc(b||'-'),date(t),!actor&&isConfirmedHistory(t)?'<span title="Historical attribution confirmed by the owner">'+esc(activityAuthor(actor,t))+'</span>':esc(activityAuthor(actor,t))]}
 let portfolio={domains:[]}, hostBusy=false, hostMessage=''
 function businessDomain(d){
  const raw=(d.url||d.website||'').trim()

@@ -1,3 +1,6 @@
+// Owner confirmed authorship of previously unattributed edits up to this date.
+function isConfirmedHistory(t){return t>0 && t<=1797941236091}
+function activityAuthor(actor,t){return actor||(isConfirmedHistory(t)?'Prayank Verma':'Not recorded')}
 const gridCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'})
 const gridKey=()=> 'aceGrid2:'+ (account?.me?.email||'preview')
 function gridPrefs(){
@@ -25,7 +28,7 @@ function gridValues({r,text,entry}){
  const domain=matched(d),end=expiry(d,'domainDate')
  values=[businessDomain(d),domain?'Hostinger':d.provider,domain?.status,end,end,d.host,d.hostDate,d.sslDate];break}
  case 8:values=[d.task,d.dueDate,d.stage];break
- case 9:values=[entry[0]==='companyLogo'?'Company logo':labels[entry[0]]||entry[0],entry[1],entry[2],entry[3],entry[4]||'Not recorded'];break
+ case 9:values=[entry[0]==='companyLogo'?'Company logo':labels[entry[0]]||entry[0],entry[1],entry[2],entry[3],activityAuthor(entry[4],entry[3])];break
  }
  return [d.name,...values]
 }

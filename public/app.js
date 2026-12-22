@@ -1,6 +1,6 @@
 'use strict';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),
-pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting','Tasks','Activity'],
+pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting','Tasks','Activity','Users'],
 nets=['Facebook','Instagram','LinkedIn','YouTube','X'],
 paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 21V4h12v17M15 9h6v12H2M7 8h4M7 12h4M7 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2','M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 17h18l-2-5V9a7 7 0 0 0-14 0v3zM10 20q2 3 4 0','M3 6h18M3 12h18M3 18h18M8 4v4M16 10v4M10 16v4','M2 20L12 3l10 17zM12 9v4M12 16v.2','M4 12l5 5L20 6','M12 3v9l5 3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M4 20V12M11 20V4M18 20V8'],
 icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[n]+'"/></svg>',
@@ -45,8 +45,9 @@ async function api(op='list',items=[],password=''){
  let res=await fetch('index.php?api',{method:'POST',headers:{'X-Ace':'1','Content-Type':'application/json'},body:JSON.stringify({op,password,rows:items.map(({id,rev,data})=>({id,rev,data}))})});
  if(!res.ok)throw Error('Server error '+res.status);
  let out=await res.json();if(out.error)throw Error(out.error);
- if(out.login||op==='logout'){portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';render();if(!login.open)login.showModal();return false}
- portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,data:{...defaults(),...r.data}}));login.close();if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
+ if(op==='logout'){location.reload();return false}
+ if(out.login){authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';render();signForm();return false}
+ account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,data:{...defaults(),...r.data}}));login.close();login.innerHTML='';if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
 }
 async function save(items,op='save'){
  if(busy)return;busy=true;
@@ -70,7 +71,7 @@ function reminders(r){
  return list
 }
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
-function pill(r,k){let v=r.data[k];return '<select aria-label="'+esc(labels[k])+'" data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
+function pill(r,k){let v=r.data[k];return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
 function table(headers,body){return '<div class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
 function historyCells([k,a,b,t]){return [esc(labels[k]||k),esc(a||'-'),esc(b||'-'),date(t)]}
 let portfolio={domains:[]}, hostBusy=false, hostMessage=''
@@ -86,7 +87,7 @@ function remaining(v){
  if(!Number.isFinite(n))return '—'
  return '<span class="pill '+(n<0?'red':n<=pref.days?'amber':'green')+'">'+(n<0?-n+' days overdue':n===0?'Today':n+' days')+'</span>'
 }
-function hostPanel(){
+function hostPanel(){if(!isOwner()&&!preview)return '';
  const hp=portfolio, ready=!preview&&hp.configured&&!hostBusy
  const button=(name,op,enabled=ready)=>'<button '+(enabled?'':'disabled')+' class="'+(op==='sync'?'blue':'')+'" data-a="hp:'+op+'">'+name+'</button>'
  const matches=hp.domains.map(x=>({...x,links:rows.filter(r=>businessDomain(r.data)===x.domain)}))
@@ -120,11 +121,15 @@ function checkDaily(){
 if(!preview)setInterval(checkDaily,3600000)
 
 function render(){
- $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Original contact details and business records','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates','One next action per business. Edit a business to add a task.','Saved field changes across current businesses'][page];
- $('nav').innerHTML=[0,1,2,3,4,7,8,5,9,6].map(i=>(i===2?'<small>TRACKERS</small>':i===8?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
+ $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Original contact details and business records','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates','One next action per business. Edit a business to add a task.','Saved field changes across current businesses','Manage team access and notification email'][page];
+ $('nav').innerHTML=[0,1,2,3,4,7,8,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===8?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
- $('#add').hidden=page===6;$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ const role=account?.me.role||(preview?'owner':'guest')
+ document.body.dataset.role=role
+ if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
+ $('#add').hidden=page===6||page===10||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
+ if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
  let subset=rows.filter(r=>Object.values(r.data).join(' ').toLowerCase().includes(query)&&Object.entries(filters).every(([k,v])=>!v||r.data[k]===v)&&(metric<0||metrics[metric][3](r.data)));
  let list=page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===8?subset.filter(r=>r.data.task).sort((a,b)=>(a.data.dueDate||'z').localeCompare(b.data.dueDate||'z')).map(r=>({r})):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
@@ -160,6 +165,7 @@ function show(){
  nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(i+2)+link(d[n+'_url'])+'</details>').join(''),
  '<details open><summary>Compare Contact Details</summary><p>Red indicates a mismatch. Enter the full address in both records. Google details are entered manually.</p><div id=comparison></div></details>'+btn('Copy Google contact','contact','link')+link(d.maps)+' '+link(d.gWeb)+' '+link(d.booking)+group(7)+group(8)+'<h3>Contact details change history</h3>'+historyTable(draft.log.filter(x=>contacts.includes(x[0])))+(changed(draft)?btn('Mark changes reviewed','ack'):'')+group(9),
  '<h3>Change history</h3>'+historyTable(draft.log)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
+ if(account?.me.role==='viewer')drawer.querySelectorAll('[data-field]').forEach(x=>x.disabled=true);
  if(!drawer.open)drawer.showModal();drawer.scrollTop=0;if(tab===3)compare()
 }
 function valid(d){
@@ -174,6 +180,12 @@ document.onclick=async e=>{
  let act=e.target.closest('[data-a]')?.dataset.a;if(!act)return;
  let [op,id,k]=act.split(':'),r=rows.find(x=>x.id===id);
  switch(op){
+ case 'auth':authEmail=login.querySelector('[name=email]')?.value||authEmail;signForm(id);break;
+ case 'notice':messageForm(+id);break;
+ case 'toggle':{
+ const u=account.members[+id];if(!confirm((+u.enabled?'Disable ':'Enable ')+u.email+'?'))break
+ try{await accountRequest('toggleUser',{email:u.email,enabled:!+u.enabled});if(await api())render()}catch(err){notify(err.message)}break}
+
  case 'hp':await hostOperation(id);break;
  case 'go':go(+id);break;
  case 'logout':await api('logout');break;
@@ -207,7 +219,6 @@ $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page
 $('#bell').onclick=()=>go(5);
 $('#add').onclick=()=>{draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
-login.querySelector('form').onsubmit=async e=>{e.preventDefault();let input=$('#login input'),pw=input.value;input.value='';try{if(await api('login',[],pw))render()}catch(err){notify(err.message)}};
 if(preview){rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(render).catch(e=>notify(e.message));
 
 

@@ -18,3 +18,4 @@ AceWebPro.html
 device-test.html
 
 /database.php
+*.secret

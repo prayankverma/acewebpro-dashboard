@@ -72,3 +72,7 @@ th{background:#f0f6ff}td,th{padding:12px 10px}
 @media(max-width:600px){.profile{display:none}#summary>div{padding:14px}.card div:first-child{gap:6px;font-size:11px}.card .ico{flex-shrink:0}.ring b{font-size:21px}.plot label{font-size:10px}.keys button{font-size:11px}.chartTitle h2{font-size:14px}.plot{margin-bottom:40px}.tag{padding:3px 5px}article{padding:16px 10px}#add{font-size:12px}.tools h2{width:100%}}
 .hp{padding:20px;border-bottom:1px solid var(--edge);background:linear-gradient(115deg,#faf9ff,white)}
 .hp h2{color:#6034bc}.hp p,.hp [role=status]{margin-top:8px;font-size:13px}.hpActions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.hp button:disabled{opacity:.55;cursor:default}.hp .red{padding:6px 10px;border-radius:6px}
+#login{width:min(420px,95vw);padding:30px}#login strong{height:auto;margin:0 0 26px}#login h2{font-size:22px;margin-bottom:8px}#login .link{margin-top:6px;padding:5px}#login [role=status]:not(:empty){margin-top:12px;color:#9c4823}#login::backdrop{background:#122344}
+.peopleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+.people{padding:24px;border-bottom:1px solid var(--edge);max-width:850px}.people p,.people label,.people button{margin-top:14px}.people p{overflow-wrap:anywhere}.peopleGrid .people:first-child{background:#f6f9ff}.people .fields{gap:0 14px}
+body[data-role=viewer] :is([data-a=save],[data-a=import],[data-a=ack]),body:not([data-role=owner]) [data-a^="delete:"]{display:none}

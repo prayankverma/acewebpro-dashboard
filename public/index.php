@@ -29,6 +29,7 @@ function db(): PDO {
     return $pdo;
 }
 require_once STORAGE.'portfolio.php';
+require_once __DIR__.'/accounts.php';
 if(PHP_SAPI==='cli'){
     if(($argv[1]??'')==='sync'){
         try{
@@ -71,21 +72,8 @@ try {
     $b=json_decode(file_get_contents('php://input'),true,12,JSON_THROW_ON_ERROR);
     $op=$b['op']??'';
     if($op==='logout'){session_destroy();reply([]);}
-    if($op!=='login'&&($_SESSION['last']??0)<time()-7200)reply(['login'=>true]);
     $p=db();
-    if($op==='login'){
-        $p->beginTransaction();
-        $u=$p->query('SELECT * FROM ace_admin WHERE id=1'.($mysql?' FOR UPDATE':''))->fetch();
-        if(!$u)fail('Run setup first.');
-        if($u['until_time']>time())fail('Try again in a few minutes.');
-        if(!is_string($b['password']??null)||!password_verify($b['password'],$u['hash'])){
-            $p->prepare('UPDATE ace_admin SET until_time=?, attempts=? WHERE id=1')->execute([$u['attempts']>=5?time()+300:0,($u['attempts']+1)%6]);
-            $p->commit();fail('Incorrect password.');
-        }
-        $p->exec('UPDATE ace_admin SET attempts=0,until_time=0 WHERE id=1');
-        $p->commit();session_regenerate_id(true);
-    }
-    $_SESSION['last']=time();
+    $account=authorize($p,$op,$b);
     if($op==='hostTest') reply(['count'=>count(portfolioFetch())]);
     if(in_array($op,['sync','dailyOn','dailyOff','due'],true)) reply(['portfolio'=>portfolio($p,$op)]);
     if($op==='save'||$op==='delete'){
@@ -126,6 +114,6 @@ try {
     foreach($p->query('SELECT * FROM ace_log ORDER BY seq DESC') as $l){
         if(isset($rows[$l['business']]))$rows[$l['business']]['log'][]=[$l['fieldname'],$l['before_value'],$l['after_value'],(int)$l['stamp']];
     }
-    reply(['rows'=>array_values($rows),'portfolio'=>portfolio($p)]);
+    reply(['rows'=>array_values($rows),'portfolio'=>$account['me']['role']==='owner'?portfolio($p):['domains'=>[]],'account'=>$account]);
 }catch(PortfolioError $e){fail($e->getMessage());}catch(Throwable $e){fail('Database request failed. Check the connector and setup.');}
 

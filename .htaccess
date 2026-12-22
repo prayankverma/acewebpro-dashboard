@@ -1,0 +1,6 @@
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^(?:index\.php)?$ public/index.php [L]
+RewriteRule ^(app\.js|excel\.js|jszip\.min\.js|style\.css)$ public/$1 [L]
+RewriteRule ^public/(index\.php|app\.js|excel\.js|jszip\.min\.js|style\.css)$ - [L]
+RewriteRule ^ - [F,L]

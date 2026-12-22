@@ -2,12 +2,24 @@
 declare(strict_types=1);
 ini_set('display_errors','0');
 const STORAGE=__DIR__.'/../private/';
-$mysql=(bool)getenv('ACE_MYSQL_DSN');
+$connector=dirname(__DIR__).'/database.php';
+$managed=is_file($connector);
+$mysql=$managed || (bool)getenv('ACE_MYSQL_DSN');
+if($managed){
+    $tokenPath=dirname(__DIR__,3).'/ace_private/hostinger.token';
+    if(is_readable($tokenPath)) putenv('ACE_HOSTINGER_TOKEN='.trim(file_get_contents($tokenPath)));
+}
 $local=PHP_SAPI==='cli-server';
 if($local && !preg_match('/^(localhost|127\.0\.0\.1)(:[0-9]+)?$/D',$_SERVER['HTTP_HOST']??'')){http_response_code(403);exit;}
 if(!$local && PHP_SAPI!=='cli' && empty($_SERVER['HTTPS'])){http_response_code(403);exit('Use HTTPS.');}
 function db(): PDO {
-    global $mysql;
+    global $mysql,$managed,$connector,$local;
+    if($managed){
+        $pdo=require $connector;
+        if(!($pdo instanceof PDO) || $pdo->query('SELECT DATABASE()')->fetchColumn()!=='u939980969_workspace') throw new RuntimeException('Check workspace database');
+        return $pdo;
+    }
+    if(!$local && !$mysql && PHP_SAPI!=='cli')throw new RuntimeException('Missing production connector');
     $pdo=$mysql?new PDO(getenv('ACE_MYSQL_DSN'),getenv('ACE_USER'),getenv('ACE_PASSWORD')):new PDO('sqlite:'.(getenv('ACE_DB') ?: STORAGE).'/ace.sqlite');
     $pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
     if(!$mysql)$pdo->exec('PRAGMA busy_timeout=5000');

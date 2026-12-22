@@ -1,0 +1,36 @@
+const ns='http://schemas.openxmlformats.org/',rel=ns+'officeDocument/2006/relationships',sheetNS=ns+'spreadsheetml/2006/main';
+function columns(){return ['ID','Revision',...groups.flatMap(([title,fields])=>Object.values(fields).map(label=>title+' / '+label))]}
+function letters(i){return (i>=26?letters(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26)}
+async function exportBook(){
+ let zip=new JSZip(),xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+ relationships=(type,path)=>'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+path+'"/></Relationships>';
+ zip.file('[Content_Types].xml',xml+'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+ zip.file('_rels/.rels',xml+relationships('officeDocument','xl/workbook.xml'));
+ zip.file('xl/workbook.xml',xml+'<workbook xmlns="'+sheetNS+'" xmlns:r="'+rel+'"><sheets><sheet name="Businesses" sheetId="1" r:id="rId1"/></sheets></workbook>');
+ zip.file('xl/_rels/workbook.xml.rels',xml+relationships('worksheet','worksheets/sheet1.xml'));
+ let headers=columns(),values=[headers,...rows.map(r=>[r.id,r.rev,...Object.keys(labels).map(k=>r.data[k])])];
+ let content=values.map((line,i)=>'<row r="'+(i+1)+'">'+line.map((x,j)=>'<c r="'+letters(j)+(i+1)+'" t="inlineStr"><is><t xml:space="preserve">'+esc(x).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')+'</t></is></c>').join('')+'</row>').join('');
+ zip.file('xl/worksheets/sheet1.xml',xml+'<worksheet xmlns="'+sheetNS+'"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="1" topLeftCell="D2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+headers.length+'" width="38" customWidth="1"/></cols><sheetData>'+content+'</sheetData><autoFilter ref="A1:'+letters(headers.length-1)+values.length+'"/></worksheet>');
+ let a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob',compression:'DEFLATE'}));a.download='Ace-businesses-'+today()+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+async function importBook(file){
+ if(file.size>8000000)throw Error('Maximum file size is 8 MB');
+ let zip=await JSZip.loadAsync(file),parse=async path=>{
+ let entry=zip.file(path);if(!entry||entry._data.uncompressedSize>20000000)throw Error('Use a smaller Ace template workbook');
+ let doc=new DOMParser().parseFromString(await entry.async('string'),'application/xml');if(doc.querySelector('parsererror, f'))throw Error('Use valid cells with values only');return doc};
+ let strings=zip.file('xl/sharedStrings.xml')?[...(await parse('xl/sharedStrings.xml')).querySelectorAll('si')].map(x=>x.textContent):[];
+ let doc=await parse('xl/worksheets/sheet1.xml'),lines=[...doc.querySelectorAll('sheetData row')].map(row=>{
+ let values=[];for(let cell of row.querySelectorAll('c')){
+ let pos=cell.getAttribute('r').match(/^[A-Z]+/)[0],i=[...pos].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
+ if(i>200)throw Error('Unexpected column');
+ let v=cell.querySelector('v')?.textContent||'',type=cell.getAttribute('t');
+ values[i]=type==='s'?strings[+v]:type==='inlineStr'?cell.querySelector('is')?.textContent:v}
+ return values}).filter(x=>x.some(Boolean));
+ if(JSON.stringify(lines.shift())!==JSON.stringify(columns()))throw Error('Use the exported template with its original headers.');
+ if(!lines.length||lines.length>500)throw Error('Import 1–500 rows at a time.');
+ let seen=new Set();
+ return lines.map(([id,rev,...values])=>{
+ let r=id?structuredClone(rows.find(x=>x.id===id)):newRow();
+ if(!r||seen.has(r.id)||Number(rev||0)!==r.rev)throw Error('Unknown, repeated or outdated ID. Export again.');
+ seen.add(r.id);Object.keys(labels).forEach((k,i)=>{let v=values[i]||'';if(k.endsWith('Date')&&/^\d+$/.test(v))v=new Date((Number(v)-25569)*day).toISOString().slice(0,10);r.data[k]=v});valid(r.data);return r})
+}

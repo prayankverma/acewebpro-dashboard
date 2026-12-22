@@ -14,7 +14,7 @@ function gridOrder(keys,preferred=[]){
  const rank=new Map(preferred.map((key,i)=>[key,i]))
  return [...keys].sort((a,b)=>(rank.get(a)??Infinity)-(rank.get(b)??Infinity))
 }
-function gridValues({r,text,entry}){
+function gridValues({r,text,entry,name,state,end}){
  const d=r.data
  let values
  switch(page){
@@ -24,11 +24,9 @@ function gridValues({r,text,entry}){
  case 3:values=nets.map(n=>d[n+'_status']);break
  case 4:values=[d.gPhone,d.gWeb,d.city||d.gAddress,d.gmb,d.rating];break
  case 5:values=[text,r.time];break
- case 7:{
- const domain=matched(d),end=expiry(d,'domainDate')
- values=[businessDomain(d),domain?'Hostinger':d.provider,domain?.status,end,end,d.host,d.hostDate,d.sslDate];break}
+ case 7:values=[name,state,end,end];break
 
- case 9:values=[entry[0]==='companyLogo'?'Company logo':labels[entry[0]]||entry[0],entry[1],entry[2],entry[3],activityAuthor(entry[4],entry[3])];break
+ case 9:values=[domainLabel(entry[0]),entry[1],entry[2],entry[3],activityAuthor(entry[4],entry[3])];break
  }
  return [d.name,...values]
 }

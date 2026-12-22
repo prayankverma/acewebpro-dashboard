@@ -39,3 +39,10 @@ table thead th{background:#061a37;color:#fff}
  #gridOrder{padding:13px}
  #gridOrder button{padding:8px}
 }
+
+#domainEntry{width:min(440px,94vw);max-height:92dvh;padding:24px;margin:auto}
+#domainEntry form{display:grid;gap:15px}
+#domainEntry [role=alert]{color:#b42339}
+#domainEntry p:empty{display:none}
+#domainEntry .row{justify-content:flex-end}
+#domainEntry .domainHint{font-size:13px;line-height:1.5}

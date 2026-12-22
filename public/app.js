@@ -58,6 +58,10 @@ function reminders(r){
  for(let [k,title] of [['domainDate','Domain'],['hostDate','Hosting'],['sslDate','SSL']]){
  let days=(Date.parse(expiry(d,k))-Date.parse(today()))/day;
  if(days<=pref.days)push(title+(days<0?' expired ':' expires ')+expiry(d,k),1,days<=0?'red':'amber')}
+ for(const item of domainRows(r).slice(1)){
+ const days=(Date.parse(item.end)-Date.parse(today()))/day
+ if(days<=pref.days)list.push({r,text:item.name+(days<0?' expired ':' expires ')+item.end,domainKey:item.key,level:days<=0?'red':'amber'})
+ }
  if(['Down / Issue','Offline'].includes(d.site))push('Website down',1,'red');
  if(['Expired','Missing'].includes(d.ssl)&&!d.sslDate)push('SSL '+d.ssl,1,'red');
  if(d.gmb!=='Verified')push('GMB verification · '+(d.gmb||'Not recorded'),3);
@@ -73,10 +77,10 @@ function reminders(r){
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
 function pill(r,k){let v=r.data[k];return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
 function table(headers,body){return '<div class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
-function historyCells([k,a,b,t,actor]){return [esc(k==="companyLogo"?"Company logo":labels[k]||k),esc(a||'-'),esc(b||'-'),date(t),!actor&&isConfirmedHistory(t)?'<span title="Historical attribution confirmed by the owner">'+esc(activityAuthor(actor,t))+'</span>':esc(activityAuthor(actor,t))]}
+function historyCells([k,a,b,t,actor]){return [esc(domainLabel(k)),esc(a||'-'),esc(b||'-'),date(t),!actor&&isConfirmedHistory(t)?'<span title="Historical attribution confirmed by the owner">'+esc(activityAuthor(actor,t))+'</span>':esc(activityAuthor(actor,t))]}
 let portfolio={domains:[]}, hostBusy=false, hostMessage=''
 function businessDomain(d){
- const raw=(d.url||d.website||'').trim()
+ const raw=(d.manualDomain||d.url||d.website||'').trim()
  try{return new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw).hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'')}catch{return ''}
 }
 function matched(d){return portfolio.domains.find(x=>x.domain===businessDomain(d))}
@@ -90,7 +94,12 @@ function remaining(v){
 function hostPanel(){if(!isOwner()&&!preview)return '';
  const hp=portfolio, ready=!preview&&hp.configured&&!hostBusy
  const button=(name,op,enabled=ready)=>'<button '+(enabled?'':'disabled')+' class="'+(op==='sync'?'blue':'')+'" data-a="hp:'+op+'">'+name+'</button>'
- const matches=hp.domains.map(x=>({...x,links:rows.filter(r=>businessDomain(r.data)===x.domain)}))
+ const linked=new Map()
+ for(const r of rows)for(const item of domainRows(r)){
+ if(!linked.has(item.name))linked.set(item.name,[])
+ linked.get(item.name).push(r)
+ }
+ const matches=hp.domains.map(x=>({...x,links:linked.get(x.domain)||[]}))
  const missing=matches.filter(x=>!x.links.length).length
  return `<div class="hp"><div class="row"><h2>Hostinger</h2><span></span><b class="pill ${hp.error?'red':hp.configured?'green':'grey'}">${preview?'Preview':hp.error?'Sync failed':hp.configured?'Token configured':'Not configured'}</b></div>
  <p>${preview?'Open the PHP dashboard to connect. This preview cannot access your token.':!hp.configured?'Run Connect-Hostinger.cmd locally and restart the dashboard, or set ACE_HOSTINGER_TOKEN on the server.':'Read-only domain portfolio. Synced dates take priority for reminders. Manual dates are preserved.'}</p>
@@ -127,15 +136,15 @@ function render(){
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').hidden=page===6||page===10||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
- let subset=rows.filter(r=>Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query)&&Object.entries(filters).every(([k,v])=>!v||r.data[k]===v)&&(metric<0||metrics[metric][3](r.data)));
- let list=page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
- let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Registrar','Domain status','Domain expiry','Remaining','Host','Hosting expiry','SSL expiry'],[],['Field','Before','After','Updated','Changed by']][page];
+ let subset=rows.filter(r=>(page===7||Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query))&&Object.entries(filters).every(([k,v])=>!v||r.data[k]===v)&&(metric<0||metrics[metric][3](r.data)));
+ let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
+ let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by']][page];
  activeGrid=gridLayout(heads,list);
- let body=list.slice((num-1)*pref.size,num*pref.size).map(({r,text,target,level,entry})=>{
+ let body=list.slice((num-1)*pref.size,num*pref.size).map(({r,text,target,level,entry,name,state,end,key,domainKey:reminderKey})=>{
  let d=r.data,p=k=>pill(r,k),id=r.id,copy=k=>d[k]?esc(d[k])+btn('Copy','copy:'+id+':'+k,'link'):'—';
  let cells=[
  [p('site'),p('ga'),p('gsc'),p('gmb')],
@@ -143,8 +152,8 @@ function render(){
  [link(d.url),p('site'),esc(d.tech),esc(expiry(d,'domainDate')),esc(d.hostDate),p('ssl'),p('ga'),p('gsc')],
  nets.map(n=>p(n+'_status')),
  [copy('gPhone'),link(d.gWeb),esc(d.city||d.gAddress),p('gmb'),d.rating?'★ '+esc(d.rating):'—'],
- ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(businessDomain(d)||'-'),esc(matched(d)?'Hostinger':d.provider||'-'),esc(matched(d)?.status||'-'),esc(expiry(d,'domainDate')||'-'),remaining(expiry(d,'domainDate')),...[d.host,d.hostDate,d.sslDate].map(x=>esc(x||'-'))],[],entry?historyCells(entry):[]][page];
- return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
+ ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[]][page];
+ return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
  $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?gridTable(activeGrid,body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>';
 }
@@ -158,7 +167,7 @@ function compare(){
  $('#comparison').innerHTML=table(['Field','Original','Google listing'],pairs.map(([a,b,label])=>[label,...[a,b].map(k=>'<div class="'+(diff(d,a,b)?'flag':'')+'">'+esc(d[k]||'—')+'</div>')]));
  for(let [a,b] of pairs)drawer.querySelector('[data-field="'+b+'"]').classList.toggle('flag',diff(d,a,b))
 }
-function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+(k==="companyLogo"?"Company logo":labels[k])),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
+function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+(domainLabel(k))),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
 function show(){
  let d=draft.data,group=i=>'<h3>'+groups[i][0]+'</h3><div class=fields>'+Object.keys(groups[i][1]).map(field).join('')+'</div>';
  drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header><div class=tabs>'+['Business','Website','Social media','GMB','History'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div><div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
@@ -191,6 +200,7 @@ document.onclick=async e=>{
  const u=account.members[+id];if(!confirm((+u.enabled?'Disable ':'Enable ')+u.email+'?'))break
  try{await accountRequest('toggleUser',{email:u.email,enabled:!+u.enabled});if(await api())render()}catch(err){notify(err.message)}break}
 
+ case 'domain':domainForm(r,k);break;
  case 'hp':await hostOperation(id);break;
  case 'go':go(+id);break;
  case 'logout':await api('logout');break;
@@ -224,7 +234,7 @@ $('#file').onchange=async e=>{try{let items=await importBook(e.target.files[0]);
 $('#menu').onclick=()=>document.body.classList.toggle('fold');
 $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page===6)go(0);else render()};
 $('#bell').onclick=()=>go(5);
-$('#add').onclick=()=>{draft=newRow();tab=0;show()};
+$('#add').onclick=()=>{if(page===7)return domainForm();draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
 if(preview){rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(render).catch(e=>notify(e.message));
 

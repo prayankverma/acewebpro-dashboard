@@ -59,7 +59,16 @@ header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-if(!isset($_GET['api'])){readfile(__DIR__.'/shell.html');exit;}
+if(!isset($_GET['api'])){
+    header('Cache-Control: no-cache');
+    $shell=file_get_contents(__DIR__.'/shell.html');
+    foreach(['style.css','tables.css'] as $asset){
+        $version=substr(hash_file('sha256',__DIR__.'/'.$asset),0,12);
+        $shell=preg_replace('/href="'.preg_quote($asset,'/').'(?:\?[^"]*)?"/','href="'.$asset.'?v='.$version.'"',$shell);
+    }
+    echo $shell;
+    exit;
+}
 ini_set('session.use_strict_mode','1');
 session_name($local?'AceLocal':'__Host-ace');
 session_set_cookie_params(['secure'=>!$local,'httponly'=>true,'samesite'=>'Strict','path'=>'/']);

@@ -1,12 +1,15 @@
 <?php
 declare(strict_types=1);
 ini_set('display_errors','0');
-const STORAGE=__DIR__.'/../private/';
-$connector=dirname(__DIR__).'/database.php';
+// Hostinger publishes public/ alone. Keep configuration outside public_html.
+$splitLayout=basename(dirname(__DIR__))==='public_html';
+$hostStorage=dirname(__DIR__,$splitLayout?2:3).'/ace_private/';
+define('STORAGE',$splitLayout?$hostStorage:__DIR__.'/../private/');
+$connector=$splitLayout?$hostStorage.'config/database.php':dirname(__DIR__).'/database.php';
 $managed=is_file($connector);
 $mysql=$managed || (bool)getenv('ACE_MYSQL_DSN');
 if($managed){
-    $tokenPath=dirname(__DIR__,3).'/ace_private/hostinger.token';
+    $tokenPath=$hostStorage.'hostinger.token';
     if(is_readable($tokenPath)) putenv('ACE_HOSTINGER_TOKEN='.trim(file_get_contents($tokenPath)));
 }
 $local=PHP_SAPI==='cli-server';

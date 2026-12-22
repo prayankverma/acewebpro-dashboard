@@ -46,8 +46,8 @@ async function api(op='list',items=[],password=''){
  if(!res.ok)throw Error('Server error '+res.status);
  let out=await res.json();if(out.error)throw Error(out.error);
  if(op==='logout'){location.reload();return false}
- if(out.login){authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';render();signForm();return false}
- account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));login.close();login.innerHTML='';if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
+ if(out.login){document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
+ account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
 }
 async function save(items,op='save'){
  if(busy)return;busy=true;
@@ -236,7 +236,11 @@ $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page
 $('#bell').onclick=()=>go(5);
 $('#add').onclick=()=>{if(page===7)return domainForm();draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
-if(preview){rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(render).catch(e=>notify(e.message));
+if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{if(ok)render()}).catch(()=>{
+ const loading=$('#starting')
+ loading.innerHTML='Unable to open your workspace. <button type="button">Try again</button>'
+ loading.querySelector('button').onclick=()=>location.reload()
+});
 
 
 function countMetric(j){return rows.reduce((n,r)=>n+Number(metrics[j][3](r.data)),0)}

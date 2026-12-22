@@ -1,0 +1,31 @@
+#starting{display:none}
+.locked #starting{display:grid;place-content:center;gap:14px;min-height:100dvh;color:white}
+#login::backdrop{
+ background:radial-gradient(ellipse at 100% 100%,#114659,transparent 54%),
+ radial-gradient(ellipse at 0 0,#153967,transparent 62%),#061a37
+}
+#login{width:min(436px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);padding:clamp(22px,5vw,38px);border-radius:22px;background:white;color:#061a37;box-shadow:0 24px 80px #0003}
+#login .signBrand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:750;letter-spacing:-.65px;margin-bottom:28px}
+#login h2{font-size:27px;line-height:1.2;letter-spacing:-.7px;margin-bottom:7px}
+#login .signHint{font-size:14px;color:#53657b;line-height:1.5;overflow-wrap:anywhere}
+#login .signModes{margin-top:22px;display:flex;gap:4px;padding:4px;background:#edf2f8;border-radius:11px}
+#login .signModes button{border:none;background:transparent;margin:0;padding:10px 4px;color:#50617a;font-size:14px;font-weight:600}
+#login .signModes [aria-pressed=true]{background:white;color:#061a37;box-shadow:0 1px 4px #10294920}
+#login label{font-weight:600;color:#213650;margin:17px 0 6px}
+#login input{width:100%;height:46px;border:1px solid #cbd5e1;border-radius:10px;padding:0 13px;font-size:15px;color:#061a37}
+#login input:focus{outline:3px solid #e4efff;border-color:#4876ba}
+#login input::placeholder{color:#79889c}
+#login .secretBox{position:relative}
+#login .secretBox input{padding-right:48px}
+#login input::-ms-reveal{display:none}
+#login button[data-eye]{position:absolute;right:2px;top:2px;margin:0;padding:0;display:grid;place-items:center;width:42px;height:42px;background:transparent;border:0;color:#435975}
+#login [aria-pressed=false] .slash{display:none}
+#login .link{display:block;width:auto;margin:14px auto 0;color:#215493;font-size:13px;font-weight:600;padding:2px}
+#login [data-mode=password] .link{margin:10px 0 0 auto}
+#login .blue{height:47px;margin-top:21px;background:#061a37;border:0;border-radius:10px;font-size:15px;color:white;font-weight:600}
+#login button:disabled{opacity:.6;cursor:wait}
+#login [role=status]:not(:empty){background:#edf6ff;color:#214b78;padding:10px 12px;border-radius:8px;font-size:13px}
+#login [role=status].signError:not(:empty){color:#9a2525;background:#fff0f0}
+#login #signCode{letter-spacing:.38em;text-align:center;font-size:20px}
+@media(max-width:540px){#login input{font-size:16px}}
+@media(max-height:660px){#login .signBrand{margin-bottom:14px}#login{padding:20px}}

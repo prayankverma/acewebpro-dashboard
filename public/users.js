@@ -8,22 +8,43 @@ async function accountRequest(op,fields={}){
  if(result.login){location.reload();throw Error('Please sign in again.')}
  return result
 }
+function signPassword(name,label,reset=false){
+ const id='sign-'+name
+ return `<label for="${id}">${label}</label><div class="secretBox"><input id="${id}" type="password" name="${name}" required autocomplete="${reset?'new-password':'current-password'}" ${reset?'minlength="12" maxlength="72"':''} placeholder="${reset?'At least 12 characters':'Enter your password'}">
+ <button type="button" data-eye="${id}" aria-controls="${id}" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div>`
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('#login [data-eye]')
+ if(!b)return
+ const input=document.getElementById(b.dataset.eye),show=input.type==='password'
+ input.type=show?'text':'password'
+ b.setAttribute('aria-pressed',String(show))
+ b.setAttribute('aria-label',show?'Hide password':'Show password')
+})
 function signForm(mode='password',message=''){
- const setup=!authState.ownerSet, reset=mode.startsWith('reset'),verify=mode.endsWith('Code')
- const title=setup?'Administrator sign-in':reset?'Reset password':verify?'Enter your code':'Sign in'
- const email='<label>Email address<input name=email type=email autocomplete=username required value="'+esc(authEmail)+'"></label>'
- const code='<label>Verification code<input name=code required inputmode=numeric pattern="[0-9]{6}" maxlength=6 autocomplete=one-time-code placeholder="6 digits"></label>'
- const password='<label>Password<input name=password type=password autocomplete=current-password required></label>'
+ const setup=!authState.ownerSet,reset=mode.startsWith('reset'),verify=mode.endsWith('Code')
+ const title=setup?'Administrator sign-in':verify?'Check your email':reset?'Reset your password':'Welcome back'
+ const hint=setup?'Use your administrator password to continue.':verify?'Enter the six-digit code sent to '+authEmail:reset?'Enter your work email to receive a reset code.':'Sign in to your AceWebPro workspace.'
+ const email='<label for="signEmail">Email address</label><input id="signEmail" name="email" type="email" autocomplete="username" required maxlength="190" placeholder="you@company.com" value="'+esc(authEmail)+'">'
+ const code='<label for="signCode">Verification code</label><input id="signCode" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000">'
  const switchTo=(m,label)=>btn(label,'auth:'+m,'link')
- login.innerHTML=`<form data-mode="${mode}"><strong><i>A</i>AceWebPro</strong><h2>${title}</h2>
- ${setup?'<p>Use your existing admin password. Register your email in Users after signing in.</p>':verify?'<p>'+esc(authEmail)+'</p>':email}
- ${setup||mode==='password'?password:verify?code+(reset?newPass():''):''}
- <p role="status">${esc(message)}</p><button class=blue>${setup||mode==='password'?'Sign in':verify?reset?'Save new password':'Verify and sign in':'Send email code'}</button>
- ${setup?'':mode==='password'?switchTo('otp','Sign in with email OTP')+switchTo('reset','Forgot password?'):switchTo('password','Back to password sign-in')+(verify?switchTo(reset?'reset':'otp','Request another code'):'')}</form>`
+ const tabs=!setup&&!reset&&!verify
+ login.innerHTML=`<form data-mode="${mode}">
+ <div class="signBrand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#061a37"/><path d="M7 30L18 9H23L34 30H27L20.5 16L13.5 30Z" fill="white"/><path d="M16 30L20.5 21L25 30Z" fill="#67d9d0"/></svg>AceWebPro</div>
+ <h2 id="signTitle">${title}</h2><p class="signHint">${esc(hint)}</p>
+ ${tabs?`<div class="signModes">${['password','otp'].map(m=>'<button type="button" aria-pressed="'+(mode===m)+'" data-a="auth:'+m+'">'+(m==='otp'?'Email OTP':'Password')+'</button>').join('')}</div>`:''}
+ ${!setup&&!verify?email:''}
+ ${setup||mode==='password'?signPassword('password','Password'):verify?code+(reset?signPassword('newPassword','New password',true)+signPassword('repeat','Confirm password',true):''):''}
+ ${!setup&&mode==='password'?switchTo('reset','Forgot password?'):''}
+ <p role="status" aria-live="polite">${esc(message)}</p>
+ <button type="submit" class="blue">${setup||mode==='password'?'Sign in':verify?reset?'Save new password':'Verify and sign in':reset?'Send reset code':'Send email OTP'}</button>
+ ${verify?switchTo(reset?'reset':'otp','Request another code'):''}
+ ${!setup&&(reset||verify)?switchTo('password','Back to sign in'):''}</form>`
  if(!login.open)login.showModal()
  login.querySelector('input').focus()
 }
 function newPass(){return '<label>New password<input type=password name=newPassword minlength=12 maxlength=72 autocomplete=new-password required placeholder="At least 12 characters"></label><label>Confirm password<input type=password name=repeat required autocomplete=new-password></label>'}
+
 function usersPage(){
  const {members,owner,mail,me}=account
  const fields='<label>Full name<input name=name maxlength=100 required></label><label>Email address<input name=email type=email maxlength=190 required></label>'
@@ -45,7 +66,7 @@ document.addEventListener('submit',async e=>{
  e.preventDefault()
  if(authWait)return
  const fields=Object.fromEntries(new FormData(f))
- const msg=t=>mode?login.querySelector('[role=status]').textContent=t:notify(t)
+ const msg=t=>{if(!mode)return notify(t);const box=f.querySelector('[role=status]');box.className='signError';box.textContent=t}
  if(fields.newPassword&&fields.newPassword!==fields.repeat)return msg('Passwords do not match.')
  delete fields.repeat
  authWait=true
@@ -56,16 +77,16 @@ document.addEventListener('submit',async e=>{
  f.reset();drawer.close()
  if(await api()){render();notify(op==='notifyUser'?'Email accepted by SMTP server.':op==='smtp'?'Test sent and settings saved.':'Account saved.')}
  }else{
- authEmail=fields.email||authEmail
+ authEmail=fields.email?.trim()||authEmail
  if(mode==='otp'||mode==='reset'){
  await accountRequest('requestCode',{email:authEmail,purpose:mode==='reset'?'reset':'login'})
- signForm(mode+'Code','If your account is active, a code will arrive by email. It expires in 10 minutes.')
+ signForm(mode+'Code','The code expires in 10 minutes.')
  }else if(mode==='resetCode'){
  await accountRequest('resetPassword',{...fields,email:authEmail})
  signForm('password','Password updated. Sign in with your new password.')
  }else{
  await accountRequest(mode==='password'?'login':'verifyCode',{...fields,email:authEmail})
- login.innerHTML='';authEmail=''
+ authEmail=''
  if(await api())go(account.owner?0:10)
  }
  }

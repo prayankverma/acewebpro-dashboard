@@ -64,18 +64,24 @@ function authorize(PDO $p,string $op,array $b):array{
         }
         if(!$owner||!$valid)fail('Enter a valid account email.');
         $u=identity($p,$email);
+        if(!$u && in_array($op,['login','requestCode'],true)){
+            limitAuth($p,'unknown-email'.$ip,8,900);
+            fail('Email not registered.');
+        }
         if($op==='requestCode'){
+            if(!$u['enabled'])fail('Unable to sign in. Contact your administrator.');
             if(!$mail)fail('Email delivery is not configured. Contact your administrator.');
             limitAuth($p,'send'.$email,1,60);limitAuth($p,'hour'.$email,6,3600);limitAuth($p,'mail'.$ip,12,3600);
             $purpose=($b['purpose']??'')==='reset'?'reset':'login';
             if($u&&$u['enabled']){
                 $code=(string)random_int(100000,999999);
                 $hash=password_hash($code,PASSWORD_DEFAULT);
-                sqlRun($p,'UPDATE ace_users SET code_hash=?,purpose=?,deadline=?,tries=0 WHERE email=? AND enabled=1 AND version_no=?',[$hash,$purpose,time()+600,$email,$u['version_no']]);
+                if(!sqlRun($p,'UPDATE ace_users SET code_hash=?,purpose=?,deadline=?,tries=0 WHERE email=? AND enabled=1 AND version_no=?',[$hash,$purpose,time()+600,$email,$u['version_no']])->rowCount())fail('Account changed. Please try again.');
                 $action=$purpose==='login'?'sign in':'reset your password';
                 if(!deliver($email,'AceWebPro verification code',"Use $code to $action to AceWebPro. This code expires in 10 minutes. Never share it. If you did not request it, ignore this email.")){
                     sqlRun($p,'UPDATE ace_users SET code_hash=NULL WHERE email=? AND code_hash=?',[$email,$hash]);
                     error_log('AceWebPro SMTP delivery failed');
+                    fail('Could not send the code. Please try again later.');
                 }
             }
             reply(['ok'=>true]);

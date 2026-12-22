@@ -25,12 +25,12 @@ function gridValues({r,text,entry}){
  const domain=matched(d),end=expiry(d,'domainDate')
  values=[businessDomain(d),domain?'Hostinger':d.provider,domain?.status,end,end,d.host,d.hostDate,d.sslDate];break}
  case 8:values=[d.task,d.dueDate,d.stage];break
- case 9:values=[entry[0]==='companyLogo'?'Company logo':labels[entry[0]]||entry[0],...entry.slice(1)];break
+ case 9:values=[entry[0]==='companyLogo'?'Company logo':labels[entry[0]]||entry[0],entry[1],entry[2],entry[3],entry[4]||'Not recorded'];break
  }
  return [d.name,...values]
 }
 function gridLayout(heads,list){
- const prefs=gridPrefs(),sort=prefs['sort'+page],headers=['Company',...heads]
+ const prefs=gridPrefs(),sort=prefs['sort'+page],headers=[page===9?'Company name':'Company',...heads]
  const columns=gridOrder(heads,prefs['cols'+page]).map(h=>headers.indexOf(h))
  if(prefs.companies && ![8,9].includes(page)){
  const rank=new Map(prefs.companies.map((id,i)=>[id,i]))

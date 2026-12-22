@@ -86,11 +86,26 @@ try {
     if($op==='hostTest') reply(['count'=>count(portfolioFetch())]);
     if(in_array($op,['sync','dailyOn','dailyOff','due'],true)) reply(['portfolio'=>portfolio($p,$op)]);
     if($op==='save'||$op==='delete'){
+        $actor = trim($account['me']['name']) ?: ($account['me']['email'] ?: 'Administrator');
+        if ($op === 'save') {
+            // Upgrade existing logs before the write transaction. Older rows remain NULL.
+            $fields = $mysql
+                ? $p->query('SHOW COLUMNS FROM ace_log')->fetchAll(PDO::FETCH_COLUMN)
+                : $p->query('PRAGMA table_info(ace_log)')->fetchAll(PDO::FETCH_COLUMN, 1);
+            if (!in_array('changed_by', $fields, true)) {
+                try {
+                    $p->exec('ALTER TABLE ace_log ADD COLUMN changed_by VARCHAR(190) NULL');
+                } catch (PDOException $e) {
+                    // A concurrent first save may already have added the column.
+                    $p->query('SELECT changed_by FROM ace_log WHERE 1=0');
+                }
+            }
+        }
         $rows=$b['rows'];
         if(!is_array($rows)||count($rows)>500)fail('Maximum 500 businesses per save.');
         $p->beginTransaction();
         $get=$p->prepare('SELECT * FROM ace_business WHERE id=?'.($mysql?' FOR UPDATE':''));
-        $log=$p->prepare('INSERT INTO ace_log(business,fieldname,before_value,after_value,stamp) VALUES(?,?,?,?,?)');
+        $log = $op === 'save' ? $p->prepare('INSERT INTO ace_log(business,fieldname,before_value,after_value,stamp,changed_by) VALUES(?,?,?,?,?,?)') : null;
         foreach($rows as $r){
             $id=$r['id'];
             if(!preg_match('/^[a-f0-9-]{36}$/D',$id))fail('Invalid ID');
@@ -115,14 +130,14 @@ try {
                     if(!$info||$info[2]!==IMAGETYPE_PNG||max($info[0],$info[1])>150||min($info[0],$info[1])<1)fail('Invalid logo.');
                     $next=base64_encode($bytes);
                 }
-                if($old&&$logo!==$next)$log->execute([$id,'companyLogo',$logo?'Uploaded':'None',$next?($logo?'Replaced':'Uploaded'):'Removed',$t]);
+                if($old&&$logo!==$next)$log->execute([$id,'companyLogo',$logo?'Uploaded':'None',$next?($logo?'Replaced':'Uploaded'):'Removed',$t, $actor]);
                 $logo=$next;
             }
             foreach($d as $k=>$v){
                 if(!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,70}$/D',$k)||!is_string($v)||strlen($v)>12000)fail('Invalid or oversized field.');
             }
             if($old)foreach(array_unique(array_merge(array_keys($prev),array_keys($d))) as $k){
-                if(($prev[$k]??'')!==($d[$k]??'')&&$k!=='ack')$log->execute([$id,$k,$prev[$k]??'',$d[$k]??'',$t]);
+                if(($prev[$k]??'')!==($d[$k]??'')&&$k!=='ack')$log->execute([$id,$k,$prev[$k]??'',$d[$k]??'',$t, $actor]);
             }
             if($logo!=='')$d['companyLogo']=$logo;
             $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
@@ -139,7 +154,7 @@ try {
         $rows[$r['id']]=['logo'=>$logo,'id'=>$r['id'],'rev'=>(int)$r['rev'],'data'=>$data,'time'=>(int)$r['modified'],'log'=>[]];
     }
     foreach($p->query('SELECT * FROM ace_log ORDER BY seq DESC') as $l){
-        if(isset($rows[$l['business']]))$rows[$l['business']]['log'][]=[$l['fieldname'],$l['before_value'],$l['after_value'],(int)$l['stamp']];
+        if(isset($rows[$l['business']]))$rows[$l['business']]['log'][]=[$l['fieldname'],$l['before_value'],$l['after_value'],(int)$l['stamp'], $l['changed_by'] ?? null];
     }
     reply(['rows'=>array_values($rows),'portfolio'=>$account['me']['role']==='owner'?portfolio($p):['domains'=>[]],'account'=>$account]);
 }catch(PortfolioError $e){fail($e->getMessage());}catch(Throwable $e){fail('Database request failed. Check the connector and setup.');}

@@ -42,7 +42,7 @@ async function api(op='list',items=[],password=''){
    rows=[{...r,time:t,rev:r.rev+1,log},...rows.filter(x=>x.id!==r.id)]
   }return true
  }
- let res=await fetch('index.php?api',{method:'POST',headers:{'X-Ace':'1','Content-Type':'application/json'},body:JSON.stringify({op,password,rows:items.map(({id,rev,data})=>({id,rev,data}))})});
+ let res=await fetch('index.php?api',{method:'POST',headers:{'X-Ace':'1','Content-Type':'application/json'},body:JSON.stringify({op,password,rows:items.map(({id,rev,data,logo,logoChanged})=>({id,rev,data,...(logoChanged?{logo:logo||""}:{})}))})});
  if(!res.ok)throw Error('Server error '+res.status);
  let out=await res.json();if(out.error)throw Error(out.error);
  if(op==='logout'){location.reload();return false}
@@ -73,7 +73,7 @@ function reminders(r){
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
 function pill(r,k){let v=r.data[k];return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
 function table(headers,body){return '<div class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
-function historyCells([k,a,b,t]){return [esc(labels[k]||k),esc(a||'-'),esc(b||'-'),date(t)]}
+function historyCells([k,a,b,t]){return [esc(k==="companyLogo"?"Company logo":labels[k]||k),esc(a||'-'),esc(b||'-'),date(t)]}
 let portfolio={domains:[]}, hostBusy=false, hostMessage=''
 function businessDomain(d){
  const raw=(d.url||d.website||'').trim()
@@ -143,7 +143,7 @@ function render(){
  nets.map(n=>p(n+'_status')),
  [copy('gPhone'),link(d.gWeb),esc(d.city||d.gAddress),p('gmb'),d.rating?'★ '+esc(d.rating):'—'],
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(businessDomain(d)||'-'),esc(matched(d)?'Hostinger':d.provider||'-'),esc(matched(d)?.status||'-'),esc(expiry(d,'domainDate')||'-'),remaining(expiry(d,'domainDate')),...[d.host,d.hostDate,d.sslDate].map(x=>esc(x||'-'))],[esc(d.task),esc(d.dueDate||'-'),p('stage')],entry?historyCells(entry):[]][page];
- return ['<b class="logo '+['purple','green','amber','grey'][d.name.length%4]+'">'+esc(d.name.slice(0,2).toUpperCase())+'</b><b>'+esc(d.name)+'</b>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,8:0,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
+ return [businessLogo(r)+'<b>'+esc(d.name)+'</b>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,8:0,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
  $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?table(['Business name',...heads,'Action'],body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+btn('Previous','prev')+btn('Next','next')+'</div>';
 }
@@ -157,11 +157,11 @@ function compare(){
  $('#comparison').innerHTML=table(['Field','Original','Google listing'],pairs.map(([a,b,label])=>[label,...[a,b].map(k=>'<div class="'+(diff(d,a,b)?'flag':'')+'">'+esc(d[k]||'—')+'</div>')]));
  for(let [a,b] of pairs)drawer.querySelector('[data-field="'+b+'"]').classList.toggle('flag',diff(d,a,b))
 }
-function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+labels[k]),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
+function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+(k==="companyLogo"?"Company logo":labels[k])),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
 function show(){
  let d=draft.data,group=i=>'<h3>'+groups[i][0]+'</h3><div class=fields>'+Object.keys(groups[i][1]).map(field).join('')+'</div>';
- drawer.innerHTML='<header><h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header><div class=tabs>'+['Business','Website','Social media','GMB','History'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div><div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
- [group(0)+link(d.website)+btn('Copy contact details','contact','link'),(matched(d)?'<p>Hostinger expiry · '+esc(matched(d).expiry||'Unavailable')+' · Manual date below</p>':'')+group(1)+link(d.url),
+ drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header><div class=tabs>'+['Business','Website','Social media','GMB','History'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div><div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
+ [logoControls()+group(0)+link(d.website)+btn('Copy contact details','contact','link'),(matched(d)?'<p>Hostinger expiry · '+esc(matched(d).expiry||'Unavailable')+' · Manual date below</p>':'')+group(1)+link(d.url),
  nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(i+2)+link(d[n+'_url'])+'</details>').join(''),
  '<details open><summary>Compare Contact Details</summary><p>Red indicates a mismatch. Enter the full address in both records. Google details are entered manually.</p><div id=comparison></div></details>'+btn('Copy Google contact','contact','link')+link(d.maps)+' '+link(d.gWeb)+' '+link(d.booking)+group(7)+group(8)+'<h3>Contact details change history</h3>'+historyTable(draft.log.filter(x=>contacts.includes(x[0])))+(changed(draft)?btn('Mark changes reviewed','ack'):'')+group(9),
  '<h3>Change history</h3>'+historyTable(draft.log)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
@@ -203,7 +203,9 @@ document.onclick=async e=>{
  case 'contact':copy((tab===3?['gName',...contacts]:['name','phone','email','website','address']).map(x=>draft.data[x]).filter(Boolean).join('\n'));break;
  case 'ack':draft.data.ack=String(Math.max(...draft.log.map(x=>x[3])));e.target.textContent='Reviewed · Save changes';break;
  case 'delete':if(confirm('Delete '+r.data.name+' and its full history permanently?'))save([drawer.open?draft:r],'delete');break;
- case 'save':try{valid(draft.data);save([draft])}catch(err){notify(err.message)}break;
+ case 'chooseLogo':if(!draft.processingLogo)$('#logoFile').click();break;
+ case 'removeLogo':if(!draft.processingLogo){draft.logo='';draft.logoChanged=true;refreshLogo()}break;
+ case 'save':if(draft.processingLogo||busy){notify('Please wait for the current operation.');break}try{valid(draft.data);save([draft])}catch(err){notify(err.message)}break;
  case 'export':try{await exportBook()}catch(err){notify(err.message)}break;
  case 'import':$('#file').click();break;
  }}
@@ -255,3 +257,42 @@ function focusList(){
  return btn('<span class="ico '+(down?'red':task?'purple':'amber')+'">'+icon(down?7:task?8:9)+'</span><div><b>'+esc(d.name)+'</b><p>'+esc(task?d.task:down?'Check website availability':d.site==='Under Review'?'Review website':'Check hosting or SSL')+'</p></div>','view:'+id+':'+(task?0:1),'todo')
  }).join('')||'<p>No outstanding website issues or tasks.</p>')+btn('All reminders &rarr;','go:5','link')
 }
+function businessLogo(r){
+ const name=r.data.name||''
+ return r.logo?'<img class="logo companyMark" alt="" src="data:image/png;base64,'+esc(r.logo)+'">':'<b class="logo '+['purple','green','amber','grey'][name.length%4]+'">'+esc(name.slice(0,2).toUpperCase()||'+')+'</b>'
+}
+function logoControls(){
+ const view=account?.me.role==='viewer'
+ return '<div class="companyUpload">'+businessLogo(draft)+'<div><b>Company logo</b>'+(view?'':'<p>PNG, JPG or WebP up to 5 MB</p><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><div>'+btn(draft.logo?'Replace logo':'Upload logo','chooseLogo')+(draft.logo?btn('Remove','removeLogo','link'):'')+'</div>')+'</div></div>'
+}
+function refreshLogo(){
+ const box=drawer.querySelector('.companyUpload')
+ if(box)box.outerHTML=logoControls(); const mark=drawer.querySelector('header .logo');if(mark)mark.outerHTML=businessLogo(draft)
+}
+async function readLogo(file){
+ if(!file||!draft||account?.me.role==='viewer')return
+ const row=draft
+ if(row.processingLogo)return
+ row.processingLogo=true
+ let bitmap
+ try{
+  if(file.size>5242880||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error()
+  bitmap=await createImageBitmap(file)
+  if(!bitmap.width||!bitmap.height)throw Error()
+  const size=144,scale=Math.min(size/bitmap.width,size/bitmap.height)
+  const canvas=document.createElement('canvas')
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale))
+  canvas.height=Math.max(1,Math.round(bitmap.height*scale))
+  const ctx=canvas.getContext('2d')
+  ctx.imageSmoothingQuality='high'
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
+  if(draft!==row||!drawer.open)return
+  row.logo=canvas.toDataURL('image/png').split(',')[1]
+  row.logoChanged=true
+  refreshLogo()
+ }catch{notify('Choose a readable PNG, JPG or WebP file up to 5 MB.')}
+ finally{bitmap?.close();delete row.processingLogo}
+}
+drawer.addEventListener('change',e=>{
+ if(e.target.id==='logoFile'){const file=e.target.files[0];e.target.value='';readLogo(file)}
+})

@@ -55,7 +55,7 @@ if(PHP_SAPI==='cli'){
     $p->commit();
     exit("Admin password (save now): $password\n");
 }
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
@@ -95,12 +95,27 @@ try {
             if(!is_array($d)||count($d)>150||trim($d['name']??'')==='')fail('Business name required.');
             $prev=json_decode($old['data']??'{}',true);
             $t=time()*1000;
+            $logo=$prev['companyLogo']??'';
+            unset($prev['companyLogo'],$d['companyLogo']);
+            if(array_key_exists('logo',$r)){
+                $next=$r['logo'];
+                if(!is_string($next)||strlen($next)>130000)fail('Invalid logo size.');
+                if($next!==''){
+                    $bytes=base64_decode($next,true);
+                    $info=$bytes!==false?@getimagesizefromstring($bytes):false;
+                    if(!$info||$info[2]!==IMAGETYPE_PNG||max($info[0],$info[1])>144||min($info[0],$info[1])<1)fail('Invalid logo.');
+                    $next=base64_encode($bytes);
+                }
+                if($old&&$logo!==$next)$log->execute([$id,'companyLogo',$logo?'Uploaded':'None',$next?($logo?'Replaced':'Uploaded'):'Removed',$t]);
+                $logo=$next;
+            }
             foreach($d as $k=>$v){
                 if(!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,70}$/D',$k)||!is_string($v)||strlen($v)>12000)fail('Invalid or oversized field.');
             }
             if($old)foreach(array_unique(array_merge(array_keys($prev),array_keys($d))) as $k){
                 if(($prev[$k]??'')!==($d[$k]??'')&&$k!=='ack')$log->execute([$id,$k,$prev[$k]??'',$d[$k]??'',$t]);
             }
+            if($logo!=='')$d['companyLogo']=$logo;
             $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
             if($old)$p->prepare('UPDATE ace_business SET rev=rev+1,data=?,modified=? WHERE id=?')->execute([$json,$t,$id]);
             else $p->prepare('INSERT INTO ace_business VALUES(?,1,?,?)')->execute([$id,$json,$t]);
@@ -109,7 +124,10 @@ try {
     }
     $rows=[];
     foreach($p->query('SELECT * FROM ace_business ORDER BY modified DESC,id') as $r){
-        $rows[$r['id']]=['id'=>$r['id'],'rev'=>(int)$r['rev'],'data'=>json_decode($r['data'],true),'time'=>(int)$r['modified'],'log'=>[]];
+        $data=json_decode($r['data'],true);
+        $logo=$data['companyLogo']??'';
+        unset($data['companyLogo']);
+        $rows[$r['id']]=['logo'=>$logo,'id'=>$r['id'],'rev'=>(int)$r['rev'],'data'=>$data,'time'=>(int)$r['modified'],'log'=>[]];
     }
     foreach($p->query('SELECT * FROM ace_log ORDER BY seq DESC') as $l){
         if(isset($rows[$l['business']]))$rows[$l['business']]['log'][]=[$l['fieldname'],$l['before_value'],$l['after_value'],(int)$l['stamp']];

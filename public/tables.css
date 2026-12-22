@@ -3,11 +3,11 @@
 .gridScroll th{background:#edf3fc;color:#334968;padding:0 12px;z-index:3}
 .gridScroll .gridSort{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;background:none;border:0;padding:13px 0;font:inherit;color:inherit}
 .gridSort span{color:#7485a0;font-size:15px}
-.gridScroll th[aria-sort],.gridScroll .gridSort:hover{background:#e1ebff;color:#214ec5}
+.gridScroll th[aria-sort]{background:#e1ebff;color:#214ec5}
 .gridScroll th[aria-sort] span{color:inherit}
-.gridScroll tr{background:white}
+.gridScroll tbody tr{background:white}
 .gridScroll tbody tr:nth-child(even){background:#f9fbfe}
-.gridScroll tbody tr:is(:hover,:focus-within){background:#eef5ff}
+.gridScroll tbody tr:focus-within{background:#eef5ff}
 #panel .gridScroll td{padding:9px 12px;border-bottom:1px solid #e8eef6;vertical-align:middle;color:#233651}
 .gridScroll td:first-child,.gridScroll th:first-child{position:sticky;left:0;box-shadow:1px 0 #e0e8f3}
 .gridScroll td:first-child{background:inherit;z-index:1}
@@ -25,7 +25,6 @@
 #gridOrder ol{list-style:none;overflow:auto;min-height:0;margin:0;padding:0;overscroll-behavior:contain}
 #gridOrder li,.gridModes,.gridFoot{display:flex;align-items:center;gap:7px}
 #gridOrder li{padding:8px 4px;border-bottom:1px solid #e5ebf4;cursor:grab;font-size:13px}
-#gridOrder li:hover{background:#f4f8ff}
 #gridOrder li span{color:#7587a2;font-size:20px}
 #gridOrder strong{flex:1;overflow-wrap:anywhere}
 #gridOrder button{padding:8px 10px}

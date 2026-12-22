@@ -8,7 +8,7 @@ body {
     color: #0f172a;
     font: 14px/1.5 Inter, Arial, sans-serif;
     --edge: #e2e8f0;
-    --blue: #2563eb;
+    --blue: #001d5c;
     --side: 235px
 }
 
@@ -201,7 +201,7 @@ h2 {
 #subtitle,
 p,
 .muted {
-    color: #64748b;
+    color: #040404;
     font-size: 13px
 }
 
@@ -1335,5 +1335,5 @@ body:not([data-role=owner]) [data-a^="delete:"] {
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: #f7f7f7;
+    background: #fbfbfb;
 }

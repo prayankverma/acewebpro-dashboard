@@ -181,6 +181,7 @@ document.onclick=async e=>{
  let [op,id,k]=act.split(':'),r=rows.find(x=>x.id===id);
  switch(op){
  case 'auth':authEmail=login.querySelector('[name=email]')?.value||authEmail;signForm(id);break;
+ case 'editUser':editUser(+id);break;
  case 'notice':messageForm(+id);break;
  case 'toggle':{
  const u=account.members[+id];if(!confirm((+u.enabled?'Disable ':'Enable ')+u.email+'?'))break

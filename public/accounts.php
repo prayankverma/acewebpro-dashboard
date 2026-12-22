@@ -113,6 +113,33 @@ function authorize(PDO $p,string $op,array $b):array{
     $_SESSION['last']=time();
     $admin=$me['role']==='owner';
     if(!$admin&&!in_array($op,$me['role']==='editor'?['list','save']:['list'],true))fail('Your role does not allow this action.');
+    if($op==='editUser'){
+        if(!$admin||!$owner)fail('Only the registered owner can edit users.');
+        $old=strtolower(trim((string)($b['original']??'')));
+        $name=trim((string)($b['name']??''));
+        $target=identity($p,$old);
+        if(!$valid||$name===''||strlen($name)>100)fail('Check the full name and email.');
+        if(!$target||(int)$target['version_no']!==(int)($b['version']??0))fail('Account changed. Refresh and try again.');
+        $self=$target['level_name']==='owner';
+        $role=$b['role']??'';
+        if($self?($old!==$uid||$role!=='owner'):!in_array($role,['editor','viewer'],true))fail('Invalid role.');
+        $changed=$old!==$email;
+        if($changed){
+            if(strtolower(trim((string)($b['confirmEmail']??'')))!==$email)fail('Email addresses do not match.');
+            if(!$self&&!$mail)fail('Connect the notification mailbox before changing a member email.');
+            limitAuth($p,'edit-email',8,600);
+            if(!password_verify((string)($b['currentPassword']??''),$u['pass_hash']))fail('Check your owner password.');
+            if(identity($p,$email))fail('This email is already registered.');
+        }
+        if(!$changed&&$name===$target['display_name']&&$role===$target['level_name'])reply(['ok'=>true]);
+        $version=random_int(100000,2000000000);
+        $clear=$changed&&!$self?',pass_hash=NULL,last_login=0':'';
+        $q=sqlRun($p,"UPDATE ace_users SET display_name=?,email=?,level_name=?,version_no=?,code_hash=NULL,deadline=0,tries=0 $clear WHERE email=? AND version_no=?",[$name,$email,$role,$version,$old,$target['version_no']]);
+        if($q->rowCount()!==1)fail('Account changed. Refresh and try again.');
+        if($self)signIn(identity($p,$email));
+        reply(['ok'=>true]);
+    }
+
     if($op==='claim'||$op==='addUser'){
         $name=trim((string)($b['name']??''));
         if(!$valid||!$name||strlen($name)>100)fail('Check the name and email address.');
@@ -129,7 +156,7 @@ function authorize(PDO $p,string $op,array $b):array{
         if(!$owner||!$mail)fail('Register the owner and connect email first.');
         if(identity($p,$email))fail('This email already has an account.');
         $role=($b['role']??'')==='editor'?'editor':'viewer';
-        sqlRun($p,'INSERT INTO ace_users(email,display_name,level_name) VALUES(?,?,?)',[$email,$name,$role]);
+        sqlRun($p,'INSERT INTO ace_users(email,display_name,level_name,version_no) VALUES(?,?,?,?)',[$email,$name,$role,random_int(100000,2000000000)]);
         reply(['ok'=>true]);
     }
     if($op==='smtp'){
@@ -154,6 +181,6 @@ function authorize(PDO $p,string $op,array $b):array{
         }
         reply(['ok'=>true]);
     }
-    $members=$admin?$p->query('SELECT email,display_name,level_name,enabled,last_login FROM ace_users ORDER BY display_name')->fetchAll(PDO::FETCH_ASSOC):[];
+    $members=$admin?$p->query('SELECT email,display_name,level_name,enabled,last_login,version_no FROM ace_users ORDER BY display_name')->fetchAll(PDO::FETCH_ASSOC):[];
     return compact('me','members','owner','mail');
 }

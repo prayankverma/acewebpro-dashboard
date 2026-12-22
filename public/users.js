@@ -31,7 +31,7 @@ function usersPage(){
  if(!owner)return form('claim','Register your administrator account','<p>Choose your email carefully. It will receive reset codes. Your current admin password will stop working once saved.</p><div class=fields>'+fields+'<label>Current admin password<input type=password name=password required autocomplete=current-password></label>'+newPass()+'</div>','Register owner')
  const smtp=form('smtp','Notification email','<p>notification@workspace.acewebpro.com · SMTP over TLS, port 465</p><p>'+(mail?'Configured. Replace only when rotating the mailbox password.':'Connect the mailbox to enable OTP, account recovery and notifications.')+'</p><label>Mailbox password<input name=secret type=password autocomplete=new-password required></label><p>A test email will be sent to '+esc(me.email)+' before saving.</p>','Send test and save')
  const add=form('addUser','Add user','<p>All members can view and export all businesses. Editors can also add and edit records. Only you can delete records and manage access.</p><div class=fields>'+fields+'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label></div><p>Users sign in by email OTP or set their first password using Forgot password. Adding a user sends no email.</p>','Add user')
- const list=table(['User','Email','Access','Status','Last login','Actions'],members.map((u,i)=>[esc(u.display_name),esc(u.email),esc(u.level_name),+u.enabled?'Active':'Disabled',+u.last_login?date(u.last_login*1000):'—',u.level_name==='owner'?'You':(+u.enabled?btn('Notify','notice:'+i,'link'):'')+btn(+u.enabled?'Disable':'Enable','toggle:'+i,'link')]))
+ const list=table(['User','Email','Access','Status','Last login','Actions'],members.map((u,i)=>[esc(u.display_name),esc(u.email),esc(u.level_name),+u.enabled?'Active':'Disabled',+u.last_login?date(u.last_login*1000):'—',btn('Edit','editUser:'+i,'link')+(u.level_name==='owner'?'You':(+u.enabled?btn('Notify','notice:'+i,'link'):'')+btn(+u.enabled?'Disable':'Enable','toggle:'+i,'link'))]))
  return '<div class=peopleGrid>'+smtp+(mail?add:'')+'</div><div class=pad><h2>Team members ('+members.length+')</h2></div>'+list
 }
 function messageForm(i){
@@ -71,3 +71,29 @@ document.addEventListener('submit',async e=>{
  }
  }catch(err){msg(err.message)}finally{authWait=false;f.querySelectorAll('button').forEach(b=>b.disabled=false)}
 })
+function editUser(i){
+ const u=account.members[i],self=u.level_name==='owner'
+ drawer.innerHTML=`<form class="people" data-op="editUser">
+ <h2>${self?'Edit my account':'Edit user'}</h2>
+ <input type=hidden name=original value="${esc(u.email)}">
+ <input type=hidden name=version value="${Number(u.version_no)}">
+ <label>Full name<input name=name required maxlength=100 value="${esc(u.display_name)}"></label>
+ <label>Email address<input type=email name=email required maxlength=190 value="${esc(u.email)}"></label>
+ <div id=emailChange hidden>
+ <p>${self?'Use this new email next time you sign in. Your password stays the same.':'This clears the previous password. The member must use email OTP or Forgot password at the new address.'}</p>
+ <label>Confirm new email<input type=email name=confirmEmail autocomplete=off maxlength=190></label>
+ <label>Your owner password<input type=password name=currentPassword autocomplete=current-password></label>
+ </div>
+ ${self?'<input type=hidden name=role value=owner><p>Owner access is protected.</p>':'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label><p>Viewers can read and export all business records. Editors can also add and update them. Saving changes signs the member out.</p>'}
+ ${btn('Cancel','close')} <button class=blue>Save changes</button></form>`
+ const f=drawer.querySelector('form'),box=f.querySelector('#emailChange')
+ f.elements.role.value=u.level_name
+ const refresh=()=>{
+  const changed=f.elements.email.value.trim().toLowerCase()!==u.email.toLowerCase()
+  box.hidden=!changed
+  box.querySelectorAll('input').forEach(el=>{el.required=changed;el.disabled=!changed;if(!changed)el.value=''})
+ }
+ f.elements.email.oninput=refresh;refresh()
+ drawer.showModal();drawer.scrollTop=0
+}
+

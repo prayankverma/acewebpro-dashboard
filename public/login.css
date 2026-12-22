@@ -5,7 +5,7 @@
  radial-gradient(ellipse at 0 0,#153967,transparent 62%),#061a37
 }
 #login{width:min(436px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);padding:clamp(22px,5vw,38px);border-radius:22px;background:white;color:#061a37;box-shadow:0 24px 80px #0003}
-#login .signBrand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:750;letter-spacing:-.65px;margin-bottom:28px}
+#login .signBrand{display:flex;justify-content:center;margin-bottom:28px}
 #login h2{font-size:27px;line-height:1.2;letter-spacing:-.7px;margin-bottom:7px}
 #login .signHint{font-size:14px;color:#53657b;line-height:1.5;overflow-wrap:anywhere}
 #login .signModes{margin-top:22px;display:flex;gap:4px;padding:4px;background:#edf2f8;border-radius:11px}

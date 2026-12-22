@@ -30,7 +30,7 @@ function signForm(mode='password',message=''){
  const switchTo=(m,label)=>btn(label,'auth:'+m,'link')
  const tabs=!setup&&!reset&&!verify
  login.innerHTML=`<form data-mode="${mode}">
- <div class="signBrand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#061a37"/><path d="M7 30L18 9H23L34 30H27L20.5 16L13.5 30Z" fill="white"/><path d="M16 30L20.5 21L25 30Z" fill="#67d9d0"/></svg>AceWebPro</div>
+ <div class="signBrand"><img src=login-logo.webp width=156 height=78 alt=AceWebPro></div>
  <h2 id="signTitle">${title}</h2><p class="signHint">${esc(hint)}</p>
  ${tabs?`<div class="signModes">${['password','otp'].map(m=>'<button type="button" aria-pressed="'+(mode===m)+'" data-a="auth:'+m+'">'+(m==='otp'?'Email OTP':'Password')+'</button>').join('')}</div>`:''}
  ${!setup&&!verify?email:''}

@@ -126,7 +126,7 @@ nav .active {
 }
 
 .blue:hover {
-    background: #1d4ed8
+    background: #021344
 }
 
 main {
@@ -678,7 +678,7 @@ button.card:hover {
 
 body {
     --side: 218px;
-    --blue: #316fea;
+    --blue: #041332;
     --edge: #e6ebf3;
     background: #f5f7fb;
     color: #192942;

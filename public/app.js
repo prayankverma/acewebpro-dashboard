@@ -1,11 +1,11 @@
 'use strict';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),
-pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting','Tasks','Activity','Users'],
+pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users'],
 nets=['Facebook','Instagram','LinkedIn','YouTube','X'],
 paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 21V4h12v17M15 9h6v12H2M7 8h4M7 12h4M7 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2','M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 17h18l-2-5V9a7 7 0 0 0-14 0v3zM10 20q2 3 4 0','M3 6h18M3 12h18M3 18h18M8 4v4M16 10v4M10 16v4','M2 20L12 3l10 17zM12 9v4M12 16v.2','M4 12l5 5L20 6','M12 3v9l5 3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M4 20V12M11 20V4M18 20V8'],
 icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[n]+'"/></svg>',
 groups=[
-['Original business details','name:Business name|phone:Primary phone|email:Business email|website:Website URL|address:Full address|notes:Business notes|task:Next task|dueDate:Task due date|stage:Task status'],
+['Original business details','name:Business name|phone:Primary phone|email:Business email|website:Website URL|address:Full address|notes:Business notes'],
 ['Website details','url:Website URL|site:Website status|tech:Technology used|provider:Domain provider|domainDate:Domain expiry|host:Hosting provider|hostDate:Hosting expiry|ssl:SSL status|sslDate:SSL expiry|ga:Google Analytics (GA4)|gsc:Google Search Console|backupDate:Last backup|webDate:Last updated|webNotes:Website notes'],
 ...nets.map(n=>[n,['url:Profile URL','user:Username','email:Registered email','phone:Registered phone','status:Account status','Date:Last updated','notes:Remarks'].map(x=>n+'_'+x).join('|')]),
 ['Business information','gName:Business name on Google|maps:Google Maps URL|category:Primary category|secondary:Secondary categories|gmb:Verification status|profile:Profile status|listing:Listing ID'],
@@ -13,7 +13,7 @@ groups=[
 ['Additional information','rating:Google rating|reviews:Total reviews|verifiedDate:Last verified|checkedDate:Last checked|method:Verification method|pending:Pending changes|internal:Internal notes']
 ].map(([title,s])=>[title,Object.fromEntries(s.split('|').map(f=>f.split(':')))]),
 labels=Object.assign({},...groups.map(x=>x[1])),contacts=Object.keys(groups[8][1]),
-options={stage:['Open','In progress','Done'],site:['Live','In Development','Under Review','Down / Issue','Offline'],ga:['Connected','Not Connected','Pending'],gsc:['Verified','Pending','Not Verified'],gmb:['Verified','Pending','Not Verified'],ssl:['Valid','Expired','Missing','Pending'],profile:['Active','Suspended','Closed','Duplicate'],...Object.fromEntries(nets.map(n=>[n+'_status',['Active','Pending','Missing','Suspended','N/A']]))},
+options={site:['Live','In Development','Under Review','Down / Issue','Offline'],ga:['Connected','Not Connected','Pending'],gsc:['Verified','Pending','Not Verified'],gmb:['Verified','Pending','Not Verified'],ssl:['Valid','Expired','Missing','Pending'],profile:['Active','Suspended','Closed','Duplicate'],...Object.fromEntries(nets.map(n=>[n+'_status',['Active','Pending','Missing','Suspended','N/A']]))},
 preview=!!window.samples,drawer=$('#drawer'),login=$('#login'),day=86400000,
 today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),
 date=t=>new Date(t).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}),
@@ -47,7 +47,7 @@ async function api(op='list',items=[],password=''){
  let out=await res.json();if(out.error)throw Error(out.error);
  if(op==='logout'){location.reload();return false}
  if(out.login){authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';render();signForm();return false}
- account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,data:{...defaults(),...r.data}}));login.close();login.innerHTML='';if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
+ account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));login.close();login.innerHTML='';if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
 }
 async function save(items,op='save'){
  if(busy)return;busy=true;
@@ -64,7 +64,7 @@ function reminders(r){
  if(changed(r))push('GMB contact details changed',3);
  if(pairs.some(([a,b])=>diff(d,a,b)))push('GMB contact mismatch',3,'red');
  let missing=nets.filter(n=>!d[n+'_status']||d[n+'_status']==='Missing');
- if(d.task&&d.stage!=='Done')push(d.task+' '+d.dueDate,0,d.dueDate&&d.dueDate<today()?'red':'amber');
+
  if(missing.length)push('Review social profiles · '+missing.join(', '),2);
  if(d.ga!=='Connected')push('GA4 · '+(d.ga||'Missing'),1);
  if(d.gsc!=='Verified')push('Search Console · '+(d.gsc||'Pending'),1);
@@ -121,8 +121,8 @@ function checkDaily(){
 if(!preview)setInterval(checkDaily,3600000)
 
 function render(){
- $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Original contact details and business records','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates','One next action per business. Edit a business to add a task.','Saved field changes across current businesses','Manage team access and notification email'][page];
- $('nav').innerHTML=[0,1,2,3,4,7,8,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===8?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
+ $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Original contact details and business records','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email'][page];
+ $('nav').innerHTML=[0,1,2,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
@@ -131,9 +131,9 @@ function render(){
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
- let subset=rows.filter(r=>Object.values(r.data).join(' ').toLowerCase().includes(query)&&Object.entries(filters).every(([k,v])=>!v||r.data[k]===v)&&(metric<0||metrics[metric][3](r.data)));
- let list=page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===8?subset.filter(r=>r.data.task).sort((a,b)=>(a.data.dueDate||'z').localeCompare(b.data.dueDate||'z')).map(r=>({r})):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
- let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Registrar','Domain status','Domain expiry','Remaining','Host','Hosting expiry','SSL expiry'],['Next action','Due','Status'],['Field','Before','After','Updated','Changed by']][page];
+ let subset=rows.filter(r=>Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query)&&Object.entries(filters).every(([k,v])=>!v||r.data[k]===v)&&(metric<0||metrics[metric][3](r.data)));
+ let list=page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
+ let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Registrar','Domain status','Domain expiry','Remaining','Host','Hosting expiry','SSL expiry'],[],['Field','Before','After','Updated','Changed by']][page];
  activeGrid=gridLayout(heads,list);
  let body=list.slice((num-1)*pref.size,num*pref.size).map(({r,text,target,level,entry})=>{
  let d=r.data,p=k=>pill(r,k),id=r.id,copy=k=>d[k]?esc(d[k])+btn('Copy','copy:'+id+':'+k,'link'):'—';
@@ -143,8 +143,8 @@ function render(){
  [link(d.url),p('site'),esc(d.tech),esc(expiry(d,'domainDate')),esc(d.hostDate),p('ssl'),p('ga'),p('gsc')],
  nets.map(n=>p(n+'_status')),
  [copy('gPhone'),link(d.gWeb),esc(d.city||d.gAddress),p('gmb'),d.rating?'★ '+esc(d.rating):'—'],
- ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(businessDomain(d)||'-'),esc(matched(d)?'Hostinger':d.provider||'-'),esc(matched(d)?.status||'-'),esc(expiry(d,'domainDate')||'-'),remaining(expiry(d,'domainDate')),...[d.host,d.hostDate,d.sslDate].map(x=>esc(x||'-'))],[esc(d.task),esc(d.dueDate||'-'),p('stage')],entry?historyCells(entry):[]][page];
- return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,8:0,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
+ ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(businessDomain(d)||'-'),esc(matched(d)?'Hostinger':d.provider||'-'),esc(matched(d)?.status||'-'),esc(expiry(d,'domainDate')||'-'),remaining(expiry(d,'domainDate')),...[d.host,d.hostDate,d.sslDate].map(x=>esc(x||'-'))],[],entry?historyCells(entry):[]][page];
+ return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
  $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?gridTable(activeGrid,body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>';
 }
@@ -170,8 +170,9 @@ function show(){
  if(!drawer.open)drawer.showModal();drawer.scrollTop=0;if(tab===3)compare()
 }
 function valid(d){
- if(d.task&&!d.stage)d.stage='Open';if(!d.name.trim())throw Error('Enter the business name on the Business tab.');
+ if(!d.name.trim())throw Error('Enter the business name on the Business tab.');
  for(let [k,v] of Object.entries(d)){
+ if(['task','dueDate','stage'].includes(k))continue;
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
@@ -254,11 +255,11 @@ function overview(){
  return `<div><div class="chartTitle"><h2>Website status</h2>${btn('View tracker &rarr;','go:2','link')}</div><div class="donuts"><div class="ring"><svg viewBox="0 0 120 120" fill="none" stroke-width="13"><circle cx="60" cy="60" r="51" stroke="#eef2f9"/>${arcs}</svg><div><b>${Math.round(100*countMetric(1)/(total||1))}%</b><p>Live</p></div></div><div class="keys">${keys}</div></div></div><div><div class="chartTitle"><h2>Setup progress</h2><div class="key"><em></em>Complete <em></em>Remaining</div></div><div class="plot">${[4,3,2,1,0].map(i=>'<div style="bottom:'+i*25+'%">'+i*scale/4+'</div>').join('')}${bars}</div></div>`
 }
 function focusList(){
- let tasks=rows.filter(r=>issue(r.data)||r.data.task&&r.data.stage!=='Done').sort((a,b)=>Number(b.data.site==='Down / Issue')-Number(a.data.site==='Down / Issue'))
- return '<h2>Needs attention</h2>'+ (tasks.slice(0,6).map(({data:d,id})=>{
- const task=d.task&&d.stage!=='Done',down=d.site==='Down / Issue'
- return btn('<span class="ico '+(down?'red':task?'purple':'amber')+'">'+icon(down?7:task?8:9)+'</span><div><b>'+esc(d.name)+'</b><p>'+esc(task?d.task:down?'Check website availability':d.site==='Under Review'?'Review website':'Check hosting or SSL')+'</p></div>','view:'+id+':'+(task?0:1),'todo')
- }).join('')||'<p>No outstanding website issues or tasks.</p>')+btn('All reminders &rarr;','go:5','link')
+ let issues=rows.filter(r=>issue(r.data)).sort((a,b)=>Number(b.data.site==='Down / Issue')-Number(a.data.site==='Down / Issue'))
+ return '<h2>Needs attention</h2>'+ (issues.slice(0,6).map(({data:d,id})=>{
+ const down=d.site==='Down / Issue'
+ return btn('<span class="ico '+(down?'red':'amber')+'">'+icon(down?7:9)+'</span><div><b>'+esc(d.name)+'</b><p>'+esc(down?'Check website availability':d.site==='Under Review'?'Review website':'Check hosting or SSL')+'</p></div>','view:'+id+':1','todo')
+ }).join('')||'<p>No outstanding website issues.</p>')+btn('All reminders &rarr;','go:5','link')
 }
 function businessLogo(r){
  const name=r.data.name||''

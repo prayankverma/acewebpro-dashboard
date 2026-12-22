@@ -26,7 +26,13 @@ async function importBook(file){
  let v=cell.querySelector('v')?.textContent||'',type=cell.getAttribute('t');
  values[i]=type==='s'?strings[+v]:type==='inlineStr'?cell.querySelector('is')?.textContent:v}
  return values}).filter(x=>x.some(Boolean));
- if(JSON.stringify(lines.shift())!==JSON.stringify(columns()))throw Error('Use the exported template with its original headers.');
+ const incoming=lines.shift(),expected=columns()
+ // Ignore retired columns when importing an earlier workbook.
+ const legacy=[...expected]
+ const offset=expected.indexOf('Original business details / Business notes')+1
+ legacy.splice(offset,0,...['Next task','Task due date','Task status'].map(x=>'Original business details / '+x))
+ if(JSON.stringify(incoming)===JSON.stringify(legacy))lines.forEach(row=>row.splice(offset,3))
+ else if(JSON.stringify(incoming)!==JSON.stringify(expected))throw Error('Use the exported template with its original headers.');
  if(!lines.length||lines.length>500)throw Error('Import 1–500 rows at a time.');
  let seen=new Set();
  return lines.map(([id,rev,...values])=>{

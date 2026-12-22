@@ -27,7 +27,7 @@ function gridValues({r,text,entry}){
  case 7:{
  const domain=matched(d),end=expiry(d,'domainDate')
  values=[businessDomain(d),domain?'Hostinger':d.provider,domain?.status,end,end,d.host,d.hostDate,d.sslDate];break}
- case 8:values=[d.task,d.dueDate,d.stage];break
+
  case 9:values=[entry[0]==='companyLogo'?'Company logo':labels[entry[0]]||entry[0],entry[1],entry[2],entry[3],activityAuthor(entry[4],entry[3])];break
  }
  return [d.name,...values]
@@ -35,7 +35,7 @@ function gridValues({r,text,entry}){
 function gridLayout(heads,list){
  const prefs=gridPrefs(),sort=prefs['sort'+page],headers=[page===9?'Company name':'Company',...heads]
  const columns=gridOrder(heads,prefs['cols'+page]).map(h=>headers.indexOf(h))
- if(prefs.companies && ![8,9].includes(page)){
+ if(prefs.companies && page!==9){
  const rank=new Map(prefs.companies.map((id,i)=>[id,i]))
  list.sort((a,b)=>(rank.get(a.r.id)??Infinity)-(rank.get(b.r.id)??Infinity))
  }
@@ -72,7 +72,7 @@ function reorderGrid(){
  const byId=new Map(rows.map(r=>[r.id,r]))
  const base=[[...byId.keys()],activeGrid.heads]
  const sets=[gridOrder(base[0],p.companies),gridOrder(base[1],p[key])]
- let mode=[8,9].includes(page)?1:0,drag=null
+ let mode=page===9?1:0,drag=null
  const changed=[false,false]
  dlg.id='gridOrder'
  dlg.setAttribute('aria-label','Reorder table')
@@ -80,9 +80,9 @@ function reorderGrid(){
  dlg.onclose=()=>dlg.remove()
  function draw(focus,step){
  dlg.innerHTML='<h2>Reorder table</h2><div class="gridModes">'+
- ([8,9].includes(page)?'':'<button data-mode="0" aria-pressed="'+(!mode)+'">Companies</button>')+
+ (page===9?'':'<button data-mode="0" aria-pressed="'+(!mode)+'">Companies</button>')+
  '<button data-mode="1" aria-pressed="'+!!mode+'">Columns</button></div>'+
- '<p>Drag rows or use the arrows. '+(mode?'For this table. Company and Action stay fixed.':'All companies across pages and trackers. Tasks and Activity keep their date order.')+' Saved in this browser.</p>'+
+ '<p>Drag rows or use the arrows. '+(mode?'For this table. Company and Action stay fixed.':'All companies across pages and trackers. Activity keeps their date order.')+' Saved in this browser.</p>'+
  '<ol>'+sets[mode].map((id,i)=>{
  const title=esc(mode?id:byId.get(id).data.name)
  return '<li draggable="true" data-pos="'+i+'"><span aria-hidden="true">⠿</span><strong>'+title+'</strong>'+

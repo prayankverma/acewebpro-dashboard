@@ -28,7 +28,7 @@ table thead th{background:#061a37;color:#fff}
 #gridOrder li,.gridModes,.gridFoot{display:flex;align-items:center;gap:7px}
 #gridOrder li{padding:8px 4px;border-bottom:1px solid #e5ebf4;cursor:grab;font-size:13px}
 #gridOrder li span{color:#7587a2;font-size:20px}
-#gridOrder strong{flex:1;overflow-wrap:anywhere}
+#gridOrder strong{display:block;flex:1;min-width:0;height:auto;margin:0;font:inherit;font-weight:700;line-height:1.4;letter-spacing:normal;overflow-wrap:anywhere}
 #gridOrder button{padding:8px 10px}
 #gridOrder li button{font-size:16px;min-width:34px}
 #gridOrder [aria-pressed=true]{color:#204dc6;background:#eaf1ff;border-color:#bed2ff}

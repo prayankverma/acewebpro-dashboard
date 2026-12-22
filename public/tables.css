@@ -1,0 +1,40 @@
+.gridScroll{border-block:1px solid #e4ebf5;scrollbar-width:thin;scrollbar-color:#bfcee3 #f6f9fc}
+.gridScroll table{font-variant-numeric:tabular-nums}
+.gridScroll th{background:#edf3fc;color:#334968;padding:0 12px;z-index:3}
+.gridScroll .gridSort{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;background:none;border:0;padding:13px 0;font:inherit;color:inherit}
+.gridSort span{color:#7485a0;font-size:15px}
+.gridScroll th[aria-sort],.gridScroll .gridSort:hover{background:#e1ebff;color:#214ec5}
+.gridScroll th[aria-sort] span{color:inherit}
+.gridScroll tr{background:white}
+.gridScroll tbody tr:nth-child(even){background:#f9fbfe}
+.gridScroll tbody tr:is(:hover,:focus-within){background:#eef5ff}
+#panel .gridScroll td{padding:9px 12px;border-bottom:1px solid #e8eef6;vertical-align:middle;color:#233651}
+.gridScroll td:first-child,.gridScroll th:first-child{position:sticky;left:0;box-shadow:1px 0 #e0e8f3}
+.gridScroll td:first-child{background:inherit;z-index:1}
+.gridScroll th:first-child{z-index:4}
+.gridScroll td:last-child .link{font-weight:600}
+.gridScroll [data-a^="delete:"]{color:#b03546}
+.gridScroll select{cursor:pointer}
+#panel .bottom{padding:12px 16px}
+#panel .bottom button:disabled,#gridOrder button:disabled{opacity:.42;cursor:default}
+#panel [data-a="gridOrder"]{background:#eef4ff;border-color:#d4e2ff;color:#244fb9}
+#gridOrder{width:min(450px,95vw);height:auto;max-height:90dvh;margin:auto;padding:20px;border:none;border-radius:16px;color:#162b47;box-shadow:0 20px 60px #12254833}
+#gridOrder[open]{display:flex;flex-direction:column;gap:13px}
+#gridOrder::backdrop{background:#10213d66}
+#gridOrder p{line-height:1.5;font-size:13px}
+#gridOrder ol{list-style:none;overflow:auto;min-height:0;margin:0;padding:0;overscroll-behavior:contain}
+#gridOrder li,.gridModes,.gridFoot{display:flex;align-items:center;gap:7px}
+#gridOrder li{padding:8px 4px;border-bottom:1px solid #e5ebf4;cursor:grab;font-size:13px}
+#gridOrder li:hover{background:#f4f8ff}
+#gridOrder li span{color:#7587a2;font-size:20px}
+#gridOrder strong{flex:1;overflow-wrap:anywhere}
+#gridOrder button{padding:8px 10px}
+#gridOrder li button{font-size:16px;min-width:34px}
+#gridOrder [aria-pressed=true]{color:#204dc6;background:#eaf1ff;border-color:#bed2ff}
+.gridFoot{flex-wrap:wrap}
+.gridFoot button:first-child{margin-right:auto}
+@media(max-width:560px){
+ .gridScroll td:first-child,.gridScroll th:first-child{left:auto}
+ #gridOrder{padding:13px}
+ #gridOrder button{padding:8px}
+}

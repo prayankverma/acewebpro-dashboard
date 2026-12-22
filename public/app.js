@@ -134,6 +134,7 @@ function render(){
  let subset=rows.filter(r=>Object.values(r.data).join(' ').toLowerCase().includes(query)&&Object.entries(filters).every(([k,v])=>!v||r.data[k]===v)&&(metric<0||metrics[metric][3](r.data)));
  let list=page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===8?subset.filter(r=>r.data.task).sort((a,b)=>(a.data.dueDate||'z').localeCompare(b.data.dueDate||'z')).map(r=>({r})):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
  let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Registrar','Domain status','Domain expiry','Remaining','Host','Hosting expiry','SSL expiry'],['Next action','Due','Status'],['Field','Before','After','Updated']][page];
+ activeGrid=gridLayout(heads,list);
  let body=list.slice((num-1)*pref.size,num*pref.size).map(({r,text,target,level,entry})=>{
  let d=r.data,p=k=>pill(r,k),id=r.id,copy=k=>d[k]?esc(d[k])+btn('Copy','copy:'+id+':'+k,'link'):'—';
  let cells=[
@@ -145,7 +146,7 @@ function render(){
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(businessDomain(d)||'-'),esc(matched(d)?'Hostinger':d.provider||'-'),esc(matched(d)?.status||'-'),esc(expiry(d,'domainDate')||'-'),remaining(expiry(d,'domainDate')),...[d.host,d.hostDate,d.sslDate].map(x=>esc(x||'-'))],[esc(d.task),esc(d.dueDate||'-'),p('stage')],entry?historyCells(entry):[]][page];
  return ['<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,8:0,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?table(['Company',...heads,'Action'],body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+btn('Previous','prev')+btn('Next','next')+'</div>';
+ $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?gridTable(activeGrid,body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>';
 }
 function field(k){
  let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews'].includes(k)?'number':'text',
@@ -180,6 +181,8 @@ document.onclick=async e=>{
  let act=e.target.closest('[data-a]')?.dataset.a;if(!act)return;
  let [op,id,k]=act.split(':'),r=rows.find(x=>x.id===id);
  switch(op){
+ case 'gridOrder':reorderGrid();break;
+ case 'gridSort':changeSort(+id);break;
  case 'auth':authEmail=login.querySelector('[name=email]')?.value||authEmail;signForm(id);break;
  case 'editUser':editUser(+id);break;
  case 'notice':messageForm(+id);break;

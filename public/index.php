@@ -103,7 +103,7 @@ try {
                 if($next!==''){
                     $bytes=base64_decode($next,true);
                     $info=$bytes!==false?@getimagesizefromstring($bytes):false;
-                    if(!$info||$info[2]!==IMAGETYPE_PNG||max($info[0],$info[1])>144||min($info[0],$info[1])<1)fail('Invalid logo.');
+                    if(!$info||$info[2]!==IMAGETYPE_PNG||max($info[0],$info[1])>150||min($info[0],$info[1])<1)fail('Invalid logo.');
                     $next=base64_encode($bytes);
                 }
                 if($old&&$logo!==$next)$log->execute([$id,'companyLogo',$logo?'Uploaded':'None',$next?($logo?'Replaced':'Uploaded'):'Removed',$t]);

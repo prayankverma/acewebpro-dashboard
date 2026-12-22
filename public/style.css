@@ -81,3 +81,6 @@ body[data-role=viewer] :is([data-a=save],[data-a=import],[data-a=ack]),body:not(
 .companyUpload .logo{width:68px;height:68px;flex:none;margin:0;font-size:21px}
 .companyUpload button{padding:6px 10px;margin:9px 6px 0 0}
 #drawer header .logo{flex:none;margin:0}
+.tableLogo{display:grid;place-items:center;width:150px;height:55px}
+.tableLogo .logo{margin:0}
+.tableLogo .companyMark{width:150px;height:55px;object-fit:contain;padding:0;border:0;border-radius:0;background:transparent}

@@ -143,9 +143,9 @@ function render(){
  nets.map(n=>p(n+'_status')),
  [copy('gPhone'),link(d.gWeb),esc(d.city||d.gAddress),p('gmb'),d.rating?'★ '+esc(d.rating):'—'],
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(businessDomain(d)||'-'),esc(matched(d)?'Hostinger':d.provider||'-'),esc(matched(d)?.status||'-'),esc(expiry(d,'domainDate')||'-'),remaining(expiry(d,'domainDate')),...[d.host,d.hostDate,d.sslDate].map(x=>esc(x||'-'))],[esc(d.task),esc(d.dueDate||'-'),p('stage')],entry?historyCells(entry):[]][page];
- return [businessLogo(r)+'<b>'+esc(d.name)+'</b>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,8:0,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
+ return ['<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,8:0,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?table(['Business name',...heads,'Action'],body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+btn('Previous','prev')+btn('Next','next')+'</div>';
+ $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?table(['Logo',...heads,'Action'],body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+btn('Previous','prev')+btn('Next','next')+'</div>';
 }
 function field(k){
  let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews'].includes(k)?'number':'text',
@@ -279,7 +279,7 @@ async function readLogo(file){
   if(file.size>5242880||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error()
   bitmap=await createImageBitmap(file)
   if(!bitmap.width||!bitmap.height)throw Error()
-  const size=144,scale=Math.min(size/bitmap.width,size/bitmap.height)
+  const size=150,scale=Math.min(size/bitmap.width,size/bitmap.height)
   const canvas=document.createElement('canvas')
   canvas.width=Math.max(1,Math.round(bitmap.width*scale))
   canvas.height=Math.max(1,Math.round(bitmap.height*scale))

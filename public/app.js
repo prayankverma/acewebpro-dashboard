@@ -147,7 +147,7 @@ function businessToolbar(){
  const controls=[['site','Website'],['gsc','GSC'],['gmb','GMB']].map(([k,label])=>
  '<label>'+label+'<select data-filter="'+k+'">'+choices([...options[k],'Not recorded'],filters[k],'All')+'</select></label>').join('')
  const active=Object.values(filters).filter(Boolean).length
- return '<div class="portfolioTools"><div id="bizSearch"></div><details id="bizFilters"><summary>'+(active?active+' filters applied':'All statuses')+' ▾</summary><div>'+controls+btn('Clear filters','bizClear')+'</div></details>'+
+ return '<div class="portfolioTools"><details id="bizFilters"><summary>'+(active?active+' filters applied':'All statuses')+' ▾</summary><div>'+controls+btn('Clear filters','bizClear')+'</div></details>'+
  '<select aria-label="Sort businesses" data-business-sort>'+choices(['A to Z','Z to A','Recently updated'],businessSort,'Saved order').replace('>A to Z<','>Sort: A–Z<').replace('>Z to A<','>Sort: Z–A<')+'</select>'+
  '<details class="bizManage"><summary>Manage ▾</summary><div>'+btn('Reorder','gridOrder')+btn('Import','import')+btn('Export Excel','export')+'</div></details></div>'
 }
@@ -171,12 +171,9 @@ function portfolioPages(n,max){
  return '<div class="portfolioPages"><span>Showing '+(n?(num-1)*businessPageSize+1:0)+'–'+Math.min(num*businessPageSize,n)+' of '+n+' businesses</span><button aria-label="Previous" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+buttons+'<button aria-label="Next" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>'
 }
 function render(){
- const search=$('#search'),focused=document.activeElement===search,cardMode=page===1,size=cardMode?businessPageSize:pref.size
+ const cardMode=page===1,size=cardMode?businessPageSize:pref.size
  document.body.classList.toggle('portfolio',page===1)
- if(page===1){if(innerWidth>1050)document.body.classList.remove('fold');$('#account').before($('.profile'))}
- else $('main>header').append($('.profile'))
- if(search.closest('#bizSearch'))$('#menu').after(search)
- search.placeholder=page===1?'Search businesses...':'Search all businesses.'
+ $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
  $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email','Search performance and sitemap status'][page];
  $('nav').innerHTML=[0,1,2,11,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
@@ -210,8 +207,6 @@ function render(){
  $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>')
  if(page===1){
   $('h1').insertAdjacentHTML('beforeend','<span>'+rows.length+'</span>')
-  $('#bizSearch').append(search)
-  if(focused)search.focus({preventScroll:true})
  }
 }
 function searchCtr(d){

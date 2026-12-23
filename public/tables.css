@@ -48,27 +48,17 @@ table thead th{background:#061a37;color:#fff}
 #domainEntry .domainHint{font-size:13px;line-height:1.5}
 
 /* Businesses: logo directory */
-.portfolio{background:#f0f5fc;--blue:#104cff;color:#081433}
+.portfolio article{background:#f0f5fc;color:#081433;padding:16px 20px}
 .portfolio #panel,.portfolio #lower{background:none;border:0;box-shadow:none;overflow:visible}
-.portfolio #subtitle,.portfolio #cards,.portfolio aside>small,.portfolio main>header>span,.portfolio #bell{display:none}
-.portfolio main>header{height:0;padding:0;border:0;position:static}
-.portfolio aside .profile{position:static;margin-top:auto;width:100%;display:flex;background:white}
-.portfolio aside{background:white;padding-bottom:8px}
-.portfolio aside footer{margin-top:4px;padding-top:4px}
-.portfolio nav .active{background:#deebff;color:#104cff}
-.portfolio article{padding:16px 20px}
+.portfolio #subtitle,.portfolio #cards{display:none}
 .portfolio h1{display:flex;align-items:center;gap:12px;font-size:clamp(26px,2.6vw,40px);margin:0}
 .portfolio h1 span{font-size:17px;background:#dce5f2;padding:3px 12px;border-radius:24px;letter-spacing:0}
 .portfolio #add{background:#104cff;color:white;padding:11px 18px;font-size:16px}
 .portfolioTools,.portfolioGrid{display:grid;gap:clamp(12px,1.3vw,22px)}
-.portfolioTools{grid-template-columns:minmax(0,3fr) 1fr 1fr auto;margin:20px 0}
-.portfolioTools #search,.portfolioTools select,.portfolioTools summary{height:44px;border:1px solid #bdcde4;background:white;font-size:15px;width:100%;margin:0}
+.portfolioTools{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;margin:20px 0}
+.portfolioTools select,.portfolioTools summary{height:44px;border:1px solid #bdcde4;background:white;font-size:15px;width:100%;margin:0}
 .bizManage summary{text-align:center}
 .portfolioPages [aria-current]{background:#104cff;color:white;border-color:#104cff}
-#bizSearch{position:relative}
-#bizSearch:before{content:'';position:absolute;top:13px;left:15px;width:12px;height:12px;border:2px solid;border-radius:50%}
-#bizSearch:after{content:'';position:absolute;top:28px;left:27px;width:9px;height:2px;background:currentColor;transform:rotate(45deg)}
-#bizSearch #search{padding-left:43px;max-width:none}
 .portfolio #panel details{position:relative;padding:0;border:none;margin:0;background:none}
 .portfolio #panel summary{list-style:none;cursor:pointer;padding:10px 12px;border-radius:8px;font-weight:500;white-space:nowrap}
 .portfolio #panel details>div{position:absolute;right:0;top:100%;background:white;padding:12px;display:grid;gap:8px;z-index:4;border:1px solid #d2deed;border-radius:10px;box-shadow:0 6px 24px #061a3720;min-width:145px}
@@ -97,7 +87,5 @@ table thead th{background:#061a37;color:#fff}
 .portfolioPages button{min-width:36px}
 @media(max-width:1190px){.portfolioGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:920px){.portfolioGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:1050px){.portfolio .profile,.portfolio.fold .profile{display:none}.portfolio article>.row{padding-left:44px}.portfolio #menu{position:absolute;top:18px;left:12px}}
-@media(min-width:1051px){.portfolio #menu{display:none}}
-@media(max-width:800px){.portfolioTools{grid-template-columns:1fr 1fr auto}#bizSearch{grid-column:1/-1}#bizFilters>div{left:0;right:auto}}
+@media(max-width:800px){.portfolioTools{grid-template-columns:1fr 1fr auto}#bizFilters>div{left:0;right:auto}}
 @media(max-width:660px){.portfolioGrid{grid-template-columns:1fr}.portfolio article{padding:14px 10px}.portfolio #add{font-size:12px;padding:8px}.portfolio h1{font-size:20px;gap:4px}.portfolio h1 span{padding:2px 5px;font-size:13px}.portfolioTools select,.portfolio #panel summary{font-size:12px;padding:10px 4px}.portfolioPages span{width:100%}}

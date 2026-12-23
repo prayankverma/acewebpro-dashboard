@@ -46,3 +46,30 @@ table thead th{background:#061a37;color:#fff}
 #domainEntry p:empty{display:none}
 #domainEntry .row{justify-content:flex-end}
 #domainEntry .domainHint{font-size:13px;line-height:1.5}
+
+/* Businesses: logo directory */
+.bizTools,.bizActions,.bizViews{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.bizTools{padding:18px 20px 12px;align-items:flex-end}
+.bizTools strong{margin-right:auto;align-self:center;color:#061a37;font-size:16px}
+.bizTools label{display:grid;gap:5px;font-size:12px;color:#44536a;font-weight:600}
+.bizTools select{width:auto;max-width:100%;height:38px;padding:0 8px;background:#fff;color:#061a37;border:1px solid #d8e1ed;border-radius:8px;font-size:13px}
+.bizViews{gap:0;flex-wrap:nowrap}
+.bizViews button{display:grid;place-items:center;width:40px;height:38px;border:1px solid #d8e1ed;border-radius:8px 0 0 8px;padding:0}
+.bizViews button+button{border-radius:0 8px 8px 0}
+.bizViews [aria-pressed=true]{background:#215ef4;color:white;border-color:#215ef4}
+.bizActions{justify-content:flex-end;padding:0 20px 14px;gap:6px}
+.bizActions .link{margin-right:auto}
+.bizCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;padding:20px;background:#f4f7fc;border-block:1px solid #e2e8f0}
+#panel .bizTile{display:grid;place-items:center;height:124px;width:100%;padding:12px;border:1px solid #dbe4f0;border-radius:12px;background:white;box-shadow:0 2px 4px #061a3705;transition:none;transform:none}
+.bizTile:focus-visible{outline:3px solid #215ef4;outline-offset:2px}
+#panel .bizTile .logo{margin:0}
+#panel .bizTile img.companyMark{display:block;width:120px;height:40px;object-fit:contain;border:0;border-radius:0;background:transparent;padding:0}
+@media(max-width:700px){
+ .bizTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+ .bizTools strong{grid-column:1/-1}
+ .bizTools select{width:100%;min-width:0}
+ .bizViews{grid-column:1/-1}
+ .bizActions{padding:0 12px 12px}
+ .bizCards{padding:10px;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr))}
+ #panel .bizTile{height:94px;padding:8px}
+}

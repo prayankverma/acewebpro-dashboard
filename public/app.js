@@ -141,25 +141,44 @@ function checkDaily(){
 }
 if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch()},3600000)
 
-let businessView='cards',businessSort='custom'
-function businessToolbar(count){
+let businessView='cards',businessSort='A to Z'
+function businessToolbar(){
+ const mode=(name,label,path)=>'<button data-a="businessView:'+name+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(businessView===name)+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+path+'"/></svg></button>'
  const controls=[['site','Website'],['gsc','GSC'],['gmb','GMB']].map(([k,label])=>
-  '<label>'+label+'<select data-filter="'+k+'">'+choices([...options[k],'Not recorded'],filters[k],'All')+'</select></label>').join('')
- const mode=(name,label,path)=>'<button data-a="businessView:'+name+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(businessView===name)+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+path+'"/></svg></button>'
- return '<div class="bizTools"><strong>'+count+' '+(count===1?'business':'businesses')+'</strong>'+controls+
- '<label>Sort<select data-business-sort>'+choices(['A to Z','Z to A','Recently updated'],businessSort,'Saved order')+'</select></label>'+
- '<div class="bizViews">'+mode('cards','Logo cards','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z')+mode('list','Table view','M3 5h3m3 0h12M3 12h3m3 0h12M3 19h3m3 0h12')+'</div></div>'+
- '<div class="bizActions">'+(query||Object.values(filters).some(Boolean)||businessSort!=='custom'?btn('Clear filters','bizClear','link'):'')+
- btn('Reorder','gridOrder')+btn('Import','import')+btn('Export Excel','export')+'</div>'
+ '<label>'+label+'<select data-filter="'+k+'">'+choices([...options[k],'Not recorded'],filters[k],'All')+'</select></label>').join('')
+ const active=Object.values(filters).filter(Boolean).length
+ return '<div class="portfolioTools"><div id="bizSearch"></div><details id="bizFilters"><summary>'+(active?active+' filters applied':'All statuses')+' ▾</summary><div>'+controls+btn('Clear filters','bizClear')+'</div></details>'+
+ '<select aria-label="Sort businesses" data-business-sort>'+choices(['A to Z','Z to A','Recently updated'],businessSort,'Saved order').replace('>A to Z<','>Sort: A–Z<').replace('>Z to A<','>Sort: Z–A<')+'</select>'+
+ '<div class="bizViews">'+mode('cards','Logo cards','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7h-7z M14 14h7v7h-7z')+mode('list','Table view','M3 5h3m3 0h12M3 12h3m3 0h12M3 19h3m3 0h12')+'</div></div>'+
+ (businessView==='list'?'<div class="bizActions">'+btn('Reorder','gridOrder')+btn('Import','import')+btn('Export Excel','export')+'</div>':'')
 }
 function businessCards(list){
- const cards=list.slice((num-1)*pref.size,num*pref.size).map(({r})=>{
-  const name=esc(r.data.name)
-  return '<button class="bizTile" data-a="view:'+esc(r.id)+':0" title="'+name+'" aria-label="Open '+name+'">'+businessLogo(r)+'</button>'
- }).join('')
- return '<div class="bizCards">'+cards+'</div>'
+ return '<div class="portfolioGrid">'+list.slice((num-1)*6,num*6).map(({r})=>{
+  const d=r.data,id=esc(r.id),name=esc(d.name),web=d.website||d.url,href=web&&url(web)
+  const status=(key,label)=>{
+   const value=d[key]||'—',tone=['Verified','Live'].includes(value)?'good':/issue|offline|not verified|suspended/i.test(value)?'bad':d[key]?'wait':''
+   return '<div>'+label+'<b class="'+tone+'">'+esc(value==='Down / Issue'?'Issue':value)+'</b></div>'
+  }
+  const glyph=path=>'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+path+'"/></svg>'
+  return '<section class="portfolioCard"><div class="bizBrand">'+businessLogo(r)+'<details><summary aria-label="Actions for '+name+'">•••</summary><div>'+btn('Website','view:'+id+':1')+btn('GMB','view:'+id+':3')+btn('History','view:'+id+':4')+'</div></details></div>'+
+  '<h2 title="'+name+'">'+name+'</h2>'+(href?'<a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+esc(normal('website',web))+' ↗</a>':'<span>—</span>')+
+  '<div class="bizContact"><div>'+glyph('M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q7 23 3 5Z')+esc(d.phone||'—')+'</div><div>'+glyph('M2 4h20v16H2Z M2 5l10 8L22 5')+esc(d.email||'—')+'</div></div>'+
+  '<div class="bizStates">'+status('site','Website')+status('gsc','GSC')+status('gmb','GMB')+'</div><div class="bizButtons">'+btn('View details →','view:'+id+':0')+(account?.me.role==='viewer'?'':btn(glyph('M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4')+' Edit','bizEdit:'+id))+'</div></section>'
+ }).join('')+'</div>'
+}
+function portfolioPages(n,max){
+ let buttons=''
+ for(let i=Math.max(1,num-2);i<=Math.min(max,num+2);i++)buttons+='<button data-a="bizPage:'+i+'" '+(num===i?'aria-current="page"':'')+'>'+i+'</button>'
+ return '<div class="portfolioPages"><span>Showing '+(n?(num-1)*6+1:0)+'–'+Math.min(num*6,n)+' of '+n+' businesses</span><button aria-label="Previous" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+buttons+'<button aria-label="Next" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>'
 }
 function render(){
+ const search=$('#search'),focused=document.activeElement===search,cardMode=page===1&&businessView==='cards',size=cardMode?6:pref.size
+ document.body.classList.toggle('portfolio',page===1)
+ if(page===1){if(innerWidth>1050)document.body.classList.remove('fold');$('#account').before($('.profile'))}
+ else $('main>header').append($('.profile'))
+ if(search.closest('#bizSearch'))$('#menu').after(search)
+ search.placeholder=page===1?'Search businesses...':'Search all businesses.'
+
  $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email','Search performance and sitemap status'][page];
  $('nav').innerHTML=[0,1,2,11,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
@@ -171,14 +190,14 @@ function render(){
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
  let subset=rows.filter(r=>(page===7||Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query))&&Object.entries(filters).every(([k,v])=>!v||(page===1&&v==='Not recorded'?!r.data[k]:r.data[k]===v))&&(metric<0||metrics[metric][3](r.data)));
- let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
+ let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/size));num=Math.min(num,max);
  let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by'],[],['Website','API sync','GSC','Sitemap','Report date','Clicks','Impressions','CTR','Avg. position']][page];
  activeGrid=gridLayout(heads,list);
  if(page===1&&businessSort!=='custom'){
   list.sort(({r:a},{r:b})=>businessSort==='Recently updated'?b.time-a.time:
    gridCollator.compare(a.data.name,b.data.name)*(businessSort==='Z to A'?-1:1))
  }
- let body=list.slice((num-1)*pref.size,num*pref.size).map(({r,text,target,level,entry,name,state,end,key,domainKey:reminderKey})=>{
+ let body=list.slice((num-1)*size,num*size).map(({r,text,target,level,entry,name,state,end,key,domainKey:reminderKey})=>{
  let d=r.data,p=k=>pill(r,k),id=r.id,copy=k=>d[k]?esc(d[k])+btn('Copy','copy:'+id+':'+k,'link'):'—';
  let cells=[
  [p('site'),p('ga'),p('gsc'),p('gmb')],
@@ -189,7 +208,12 @@ function render(){
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),esc(scResult(r)),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
  return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar(list.length):'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1&&businessView==='cards'?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>';
+ $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar(list.length):'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1&&businessView==='cards'?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>')
+ if(page===1){
+  $('h1').insertAdjacentHTML('beforeend','<span>'+rows.length+'</span>')
+  $('#bizSearch').append(search)
+  if(focused)search.focus({preventScroll:true})
+ }
 }
 function searchCtr(d){
  return d.scClicks && Number(d.scViews)>0 ? 100*Number(d.scClicks)/Number(d.scViews) : null
@@ -231,6 +255,7 @@ function valid(d){
 function go(i){page=i;num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch()}
 async function copy(v){try{await navigator.clipboard.writeText(v);notify('Copied')}catch{prompt('Copy details',v)}}
 document.onclick=async e=>{
+ document.querySelectorAll('.portfolio #panel details[open]').forEach(el=>{if(!el.contains(e.target))el.open=false})
  let act=e.target.closest('[data-a]')?.dataset.a;if(!act)return;
  let [op,id,k]=act.split(':'),r=rows.find(x=>x.id===id);
  switch(op){
@@ -244,9 +269,11 @@ document.onclick=async e=>{
   }catch(e){notify(e.message)}
   break;
  case 'scSync':await syncSearch(true);break;
- case 'gridOrder':reorderGrid();break;
- case 'businessView':businessView=id;render();break;
- case 'bizClear':query='';$('#search').value='';businessSort='custom';go(1);break;
+ case 'gridOrder':if(page===1)businessSort='custom';reorderGrid();break;
+ case 'bizPage':num=+id;render();break;
+ case 'bizEdit':draft=structuredClone(r);tab=0;show();drawer.querySelector('[data-field="name"]')?.focus();break;
+ case 'businessView':num=1;businessView=id;render();break;
+ case 'bizClear':query='';$('#search').value='';go(1);break;
  case 'gridSort':if(page===1)businessSort='custom';changeSort(+id);break;
  case 'auth':authEmail=login.querySelector('[name=email]')?.value||authEmail;signForm(id);break;
  case 'editUser':editUser(+id);break;

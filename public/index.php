@@ -1,35 +1,46 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors','0');
+ini_set('display_errors', '0');
 // Hostinger publishes public/ alone. Keep configuration outside public_html.
-$splitLayout=basename(dirname(__DIR__))==='public_html';
-$hostStorage=dirname(__DIR__,$splitLayout?2:3).'/ace_private/';
-define('STORAGE',$splitLayout?$hostStorage:__DIR__.'/../private/');
-$connector=$splitLayout?$hostStorage.'config/database.php':dirname(__DIR__).'/database.php';
-$managed=is_file($connector);
-$mysql=$managed || (bool)getenv('ACE_MYSQL_DSN');
-if($managed){
-    $tokenPath=$hostStorage.'hostinger.token';
-    if(is_readable($tokenPath)) putenv('ACE_HOSTINGER_TOKEN='.trim(file_get_contents($tokenPath)));
+$splitLayout = basename(dirname(__DIR__)) === 'public_html';
+$hostStorage = dirname(__DIR__, $splitLayout ? 2 : 3) . '/ace_private/';
+define('STORAGE', $splitLayout ? $hostStorage : __DIR__ . '/../private/');
+$connector = $splitLayout ? $hostStorage . 'config/database.php' : dirname(__DIR__) . '/database.php';
+$managed = is_file($connector);
+$mysql = $managed || (bool) getenv('ACE_MYSQL_DSN');
+if ($managed) {
+    $tokenPath = $hostStorage . 'hostinger.token';
+    if (is_readable($tokenPath))
+        putenv('ACE_HOSTINGER_TOKEN=' . trim(file_get_contents($tokenPath)));
 }
-$local=PHP_SAPI==='cli-server';
-if($local && !preg_match('/^(localhost|127\.0\.0\.1)(:[0-9]+)?$/D',$_SERVER['HTTP_HOST']??'')){http_response_code(403);exit;}
-if(!$local && PHP_SAPI!=='cli' && empty($_SERVER['HTTPS'])){http_response_code(403);exit('Use HTTPS.');}
-function db(): PDO {
-    global $mysql,$managed,$connector,$local;
-    if($managed){
-        $pdo=require $connector;
-        if(!($pdo instanceof PDO) || $pdo->query('SELECT DATABASE()')->fetchColumn()!=='u939980969_workspace') throw new RuntimeException('Check workspace database');
+$local = PHP_SAPI === 'cli-server';
+if ($local && !preg_match('/^(localhost|127\.0\.0\.1)(:[0-9]+)?$/D', $_SERVER['HTTP_HOST'] ?? '')) {
+    http_response_code(403);
+    exit;
+}
+if (!$local && PHP_SAPI !== 'cli' && empty($_SERVER['HTTPS'])) {
+    http_response_code(403);
+    exit('Use HTTPS.');
+}
+function db(): PDO
+{
+    global $mysql, $managed, $connector, $local;
+    if ($managed) {
+        $pdo = require $connector;
+        if (!($pdo instanceof PDO) || $pdo->query('SELECT DATABASE()')->fetchColumn() !== 'u939980969_workspace')
+            throw new RuntimeException('Check workspace database');
         return $pdo;
     }
-    if(!$local && !$mysql && PHP_SAPI!=='cli')throw new RuntimeException('Missing production connector');
-    $pdo=$mysql?new PDO(getenv('ACE_MYSQL_DSN'),getenv('ACE_USER'),getenv('ACE_PASSWORD')):new PDO('sqlite:'.(getenv('ACE_DB') ?: STORAGE).'/ace.sqlite');
-    $pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
-    if(!$mysql)$pdo->exec('PRAGMA busy_timeout=5000');
+    if (!$local && !$mysql && PHP_SAPI !== 'cli')
+        throw new RuntimeException('Missing production connector');
+    $pdo = $mysql ? new PDO(getenv('ACE_MYSQL_DSN'), getenv('ACE_USER'), getenv('ACE_PASSWORD')) : new PDO('sqlite:' . (getenv('ACE_DB') ?: STORAGE) . '/ace.sqlite');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    if (!$mysql)
+        $pdo->exec('PRAGMA busy_timeout=5000');
     return $pdo;
 }
-require_once STORAGE.'portfolio.php';
-require_once __DIR__.'/accounts.php';
+require_once STORAGE . 'portfolio.php';
+require_once __DIR__ . '/accounts.php';
 require_once __DIR__.'/search-console.php';
 if (PHP_SAPI==='cli' && ($argv[1]??'')==='search-console') {
     try {
@@ -41,28 +52,35 @@ if (PHP_SAPI==='cli' && ($argv[1]??'')==='search-console') {
         exit(1);
     }
 }
-if(PHP_SAPI==='cli'){
-    if(($argv[1]??'')==='sync'){
-        try{
-            $result=portfolio(db(),'sync');
-            if($result['error']) throw new PortfolioError($result['error']);
-            echo count($result['domains'])." domains synced.\n";
+if (PHP_SAPI === 'cli') {
+    if (($argv[1] ?? '') === 'sync') {
+        try {
+            $result = portfolio(db(), 'sync');
+            if ($result['error'])
+                throw new PortfolioError($result['error']);
+            echo count($result['domains']) . " domains synced.\n";
             exit(0);
-        }catch(Throwable $e){fwrite(STDERR,($e instanceof PortfolioError?$e->getMessage():'Sync failed. Check database configuration.')."\n");exit(1);}
+        } catch (Throwable $e) {
+            fwrite(STDERR, ($e instanceof PortfolioError ? $e->getMessage() : 'Sync failed. Check database configuration.') . "\n");
+            exit(1);
+        }
     }
-    if(($argv[1]??'')!=='setup')exit("Use php public/index.php setup\n");
-    $p=db();
-    $auto=$mysql?'BIGINT AUTO_INCREMENT PRIMARY KEY':'INTEGER PRIMARY KEY AUTOINCREMENT';
+    if (($argv[1] ?? '') !== 'setup')
+        exit("Use php public/index.php setup\n");
+    $p = db();
+    $auto = $mysql ? 'BIGINT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $p->exec("CREATE TABLE IF NOT EXISTS ace_admin(id INT PRIMARY KEY, hash VARCHAR(255) NOT NULL, attempts INT DEFAULT 0, until_time BIGINT DEFAULT 0)");
     $p->exec("CREATE TABLE IF NOT EXISTS ace_business(id CHAR(36) PRIMARY KEY, rev INT NOT NULL, data MEDIUMTEXT NOT NULL, modified BIGINT NOT NULL)");
     $p->exec("CREATE TABLE IF NOT EXISTS ace_log(seq $auto, business CHAR(36), fieldname VARCHAR(90), before_value TEXT, after_value TEXT, stamp BIGINT)");
-    if($p->query('SELECT COUNT(*) FROM ace_admin')->fetchColumn())exit("Already installed. Use your saved password.\n");
-    $password=bin2hex(random_bytes(12));
+    if ($p->query('SELECT COUNT(*) FROM ace_admin')->fetchColumn())
+        exit("Already installed. Use your saved password.\n");
+    $password = bin2hex(random_bytes(12));
     $p->beginTransaction();
-    $p->prepare('INSERT INTO ace_admin(id,hash) VALUES(1,?)')->execute([password_hash($password,PASSWORD_DEFAULT)]);
-    $ins=$p->prepare('INSERT INTO ace_business(id,rev,data,modified) VALUES(?,1,?,?)');
-    $seed=json_decode(file_get_contents(STORAGE.'seed.json'),true,32,JSON_THROW_ON_ERROR);
-    foreach($seed as $i=>$data)$ins->execute([bin2hex(random_bytes(18)),json_encode($data,JSON_THROW_ON_ERROR),time()*1000-$i]);
+    $p->prepare('INSERT INTO ace_admin(id,hash) VALUES(1,?)')->execute([password_hash($password, PASSWORD_DEFAULT)]);
+    $ins = $p->prepare('INSERT INTO ace_business(id,rev,data,modified) VALUES(?,1,?,?)');
+    $seed = json_decode(file_get_contents(STORAGE . 'seed.json'), true, 32, JSON_THROW_ON_ERROR);
+    foreach ($seed as $i => $data)
+        $ins->execute([bin2hex(random_bytes(18)), json_encode($data, JSON_THROW_ON_ERROR), time() * 1000 - $i]);
     $p->commit();
     exit("Admin password (save now): $password\n");
 }
@@ -70,39 +88,55 @@ header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-if(!isset($_GET['api'])){
+if (!isset($_GET['api'])) {
     header('Cache-Control: no-cache');
-    $shell=file_get_contents(__DIR__.'/shell.html');
-    foreach(['style.css','tables.css'] as $asset){
-        $version=substr(hash_file('sha256',__DIR__.'/'.$asset),0,12);
-        $shell=preg_replace('/href="'.preg_quote($asset,'/').'(?:\?[^"]*)?"/','href="'.$asset.'?v='.$version.'"',$shell);
+    $shell = file_get_contents(__DIR__ . '/shell.html');
+    foreach (['style.css', 'tables.css'] as $asset) {
+        $version = substr(hash_file('sha256', __DIR__ . '/' . $asset), 0, 12);
+        $shell = preg_replace('/href="' . preg_quote($asset, '/') . '(?:\?[^"]*)?"/', 'href="' . $asset . '?v=' . $version . '"', $shell);
     }
     echo $shell;
     exit;
 }
-ini_set('session.use_strict_mode','1');
-session_name($local?'AceLocal':'__Host-ace');
-session_set_cookie_params(['secure'=>!$local,'httponly'=>true,'samesite'=>'Strict','path'=>'/']);
+ini_set('session.use_strict_mode', '1');
+session_name($local ? 'AceLocal' : '__Host-ace');
+session_set_cookie_params(['secure' => !$local, 'httponly' => true, 'samesite' => 'Strict', 'path' => '/']);
 session_start();
 header('Content-Type: application/json');
-function reply($v){echo json_encode($v,JSON_INVALID_UTF8_SUBSTITUTE);exit;}
-function fail($msg){global $p;if(isset($p)&&$p->inTransaction())$p->rollBack();reply(['error'=>$msg]);}
+function reply($v)
+{
+    echo json_encode($v, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+function fail($msg)
+{
+    global $p;
+    if (isset($p) && $p->inTransaction())
+        $p->rollBack();
+    reply(['error' => $msg]);
+}
 try {
-    if($_SERVER['REQUEST_METHOD']!=='POST'||($_SERVER['HTTP_X_ACE']??'')!=='1')fail('Invalid request');
-    $b=json_decode(file_get_contents('php://input'),true,12,JSON_THROW_ON_ERROR);
-    $op=$b['op']??'';
-    if($op==='logout'){session_destroy();reply([]);}
-    $p=db();
-    $account=authorize($p,$op,$b);
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_ACE'] ?? '') !== '1')
+        fail('Invalid request');
+    $b = json_decode(file_get_contents('php://input'), true, 12, JSON_THROW_ON_ERROR);
+    $op = $b['op'] ?? '';
+    if ($op === 'logout') {
+        session_destroy();
+        reply([]);
+    }
+    $p = db();
+    $account = authorize($p, $op, $b);
     if (in_array($op,['scSync','scDue'],true)) {
         if ($account['me']['role']!=='owner') fail('Only the owner can sync.');
         if (!is_readable(scKey())) fail('Configure a Google service account first.');
         try { scSync($p,$op==='scSync'); }
         catch (Throwable $e) { fail('Sync unavailable. Check the service account, Google API and current sync status.'); }
     }
-    if($op==='hostTest') reply(['count'=>count(portfolioFetch())]);
-    if(in_array($op,['sync','dailyOn','dailyOff','due'],true)) reply(['portfolio'=>portfolio($p,$op)]);
-    if($op==='save'||$op==='delete'){
+    if ($op === 'hostTest')
+        reply(['count' => count(portfolioFetch())]);
+    if (in_array($op, ['sync', 'dailyOn', 'dailyOff', 'due'], true))
+        reply(['portfolio' => portfolio($p, $op)]);
+    if ($op === 'save' || $op === 'delete') {
         $actor = trim($account['me']['name']) ?: ($account['me']['email'] ?: 'Administrator');
         if ($op === 'save') {
             // Upgrade existing logs before the write transaction. Older rows remain NULL.
@@ -118,61 +152,81 @@ try {
                 }
             }
         }
-        $rows=$b['rows'];
-        if(!is_array($rows)||count($rows)>500)fail('Maximum 500 businesses per save.');
+        $rows = $b['rows'];
+        if (!is_array($rows) || count($rows) > 500)
+            fail('Maximum 500 businesses per save.');
         $p->beginTransaction();
-        $get=$p->prepare('SELECT * FROM ace_business WHERE id=?'.($mysql?' FOR UPDATE':''));
+        $get = $p->prepare('SELECT * FROM ace_business WHERE id=?' . ($mysql ? ' FOR UPDATE' : ''));
         $log = $op === 'save' ? $p->prepare('INSERT INTO ace_log(business,fieldname,before_value,after_value,stamp,changed_by) VALUES(?,?,?,?,?,?)') : null;
-        foreach($rows as $r){
-            $id=$r['id'];
-            if(!preg_match('/^[a-f0-9-]{36}$/D',$id))fail('Invalid ID');
-            $get->execute([$id]);$old=$get->fetch();
-            if((int)($old['rev']??0)!==($r['rev']??-1))fail('Record changed. Reload before saving.');
-            if($op==='delete'){
+        foreach ($rows as $r) {
+            $id = $r['id'];
+            if (!preg_match('/^[a-f0-9-]{36}$/D', $id))
+                fail('Invalid ID');
+            $get->execute([$id]);
+            $old = $get->fetch();
+            if ((int) ($old['rev'] ?? 0) !== ($r['rev'] ?? -1))
+                fail('Record changed. Reload before saving.');
+            if ($op === 'delete') {
                 $p->prepare('DELETE FROM ace_business WHERE id=?')->execute([$id]);
-                $p->prepare('DELETE FROM ace_log WHERE business=?')->execute([$id]);continue;
+                $p->prepare('DELETE FROM ace_log WHERE business=?')->execute([$id]);
+                continue;
             }
-            $d=$r['data'];
-            if(!is_array($d)||count($d)>150||trim($d['name']??'')==='')fail('Business name required.');
-            $prev=json_decode($old['data']??'{}',true);
-            $t=time()*1000;
-            $logo=$prev['companyLogo']??'';
-            unset($prev['companyLogo'],$d['companyLogo']);
-            if(array_key_exists('logo',$r)){
-                $next=$r['logo'];
-                if(!is_string($next)||strlen($next)>130000)fail('Invalid logo size.');
-                if($next!==''){
-                    $bytes=base64_decode($next,true);
-                    $info=$bytes!==false?@getimagesizefromstring($bytes):false;
-                    if(!$info||$info[2]!==IMAGETYPE_PNG||max($info[0],$info[1])>150||min($info[0],$info[1])<1)fail('Invalid logo.');
-                    $next=base64_encode($bytes);
+            $d = $r['data'];
+            if (!is_array($d) || count($d) > 150 || trim($d['name'] ?? '') === '')
+                fail('Business name required.');
+            $prev = json_decode($old['data'] ?? '{}', true);
+            $t = time() * 1000;
+            $logo = $prev['companyLogo'] ?? '';
+            unset($prev['companyLogo'], $d['companyLogo']);
+            if (array_key_exists('logo', $r)) {
+                $next = $r['logo'];
+                if (!is_string($next) || strlen($next) > 130000)
+                    fail('Invalid logo size.');
+                if ($next !== '') {
+                    $bytes = base64_decode($next, true);
+                    $info = $bytes !== false ? @getimagesizefromstring($bytes) : false;
+                    if (!$info || $info[2] !== IMAGETYPE_PNG || max($info[0], $info[1]) > 150 || min($info[0], $info[1]) < 1)
+                        fail('Invalid logo.');
+                    $next = base64_encode($bytes);
                 }
-                if($old&&$logo!==$next)$log->execute([$id,'companyLogo',$logo?'Uploaded':'None',$next?($logo?'Replaced':'Uploaded'):'Removed',$t, $actor]);
-                $logo=$next;
+                if ($old && $logo !== $next)
+                    $log->execute([$id, 'companyLogo', $logo ? 'Uploaded' : 'None', $next ? ($logo ? 'Replaced' : 'Uploaded') : 'Removed', $t, $actor]);
+                $logo = $next;
             }
-            foreach($d as $k=>$v){
-                if(!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,70}$/D',$k)||!is_string($v)||strlen($v)>12000)fail('Invalid or oversized field.');
+            foreach ($d as $k => $v) {
+                if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,70}$/D', $k) || !is_string($v) || strlen($v) > 12000)
+                    fail('Invalid or oversized field.');
             }
-            if($old)foreach(array_unique(array_merge(array_keys($prev),array_keys($d))) as $k){
-                if(($prev[$k]??'')!==($d[$k]??'')&&$k!=='ack')$log->execute([$id,$k,$prev[$k]??'',$d[$k]??'',$t, $actor]);
-            }
-            if($logo!=='')$d['companyLogo']=$logo;
-            $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
-            if($old)$p->prepare('UPDATE ace_business SET rev=rev+1,data=?,modified=? WHERE id=?')->execute([$json,$t,$id]);
-            else $p->prepare('INSERT INTO ace_business VALUES(?,1,?,?)')->execute([$id,$json,$t]);
+            if ($old)
+                foreach (array_unique(array_merge(array_keys($prev), array_keys($d))) as $k) {
+                    if (($prev[$k] ?? '') !== ($d[$k] ?? '') && $k !== 'ack')
+                        $log->execute([$id, $k, $prev[$k] ?? '', $d[$k] ?? '', $t, $actor]);
+                }
+            if ($logo !== '')
+                $d['companyLogo'] = $logo;
+            $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            if ($old)
+                $p->prepare('UPDATE ace_business SET rev=rev+1,data=?,modified=? WHERE id=?')->execute([$json, $t, $id]);
+            else
+                $p->prepare('INSERT INTO ace_business VALUES(?,1,?,?)')->execute([$id, $json, $t]);
         }
         $p->commit();
     }
-    $rows=[];
-    foreach($p->query('SELECT * FROM ace_business ORDER BY modified DESC,id') as $r){
-        $data=json_decode($r['data'],true);
-        $logo=$data['companyLogo']??'';
+    $rows = [];
+    foreach ($p->query('SELECT * FROM ace_business ORDER BY modified DESC,id') as $r) {
+        $data = json_decode($r['data'], true);
+        $logo = $data['companyLogo'] ?? '';
         unset($data['companyLogo']);
-        $rows[$r['id']]=['logo'=>$logo,'id'=>$r['id'],'rev'=>(int)$r['rev'],'data'=>$data,'time'=>(int)$r['modified'],'log'=>[]];
+        $rows[$r['id']] = ['logo' => $logo, 'id' => $r['id'], 'rev' => (int) $r['rev'], 'data' => $data, 'time' => (int) $r['modified'], 'log' => []];
     }
-    foreach($p->query('SELECT * FROM ace_log ORDER BY seq DESC') as $l){
-        if(isset($rows[$l['business']]))$rows[$l['business']]['log'][]=[$l['fieldname'],$l['before_value'],$l['after_value'],(int)$l['stamp'], $l['changed_by'] ?? null];
+    foreach ($p->query('SELECT * FROM ace_log ORDER BY seq DESC') as $l) {
+        if (isset($rows[$l['business']]))
+            $rows[$l['business']]['log'][] = [$l['fieldname'], $l['before_value'], $l['after_value'], (int) $l['stamp'], $l['changed_by'] ?? null];
     }
-    reply(['searchConsole'=>scState(),'rows'=>array_values($rows),'portfolio'=>$account['me']['role']==='owner'?portfolio($p):['domains'=>[]],'account'=>$account]);
-}catch(PortfolioError $e){fail($e->getMessage());}catch(Throwable $e){fail('Database request failed. Check the connector and setup.');}
+    reply(['searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
+} catch (PortfolioError $e) {
+    fail($e->getMessage());
+} catch (Throwable $e) {
+    fail('Database request failed. Check the connector and setup.');
+}
 

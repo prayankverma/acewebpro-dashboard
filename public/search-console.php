@@ -60,15 +60,27 @@ function scReport(string $id,string $token): array {
     $base=SC_API.'/'.rawurlencode($id);
     $now=new DateTimeImmutable('today',new DateTimeZone('America/Los_Angeles'));
     $response=scRequest($base.'/searchAnalytics/query',$token,json_encode([
-        'startDate'=>$now->modify('-14 days')->format('Y-m-d'),'endDate'=>$now->format('Y-m-d'),
-        'dimensions'=>['date'],'dataState'=>'final','type'=>'web'
+        'startDate'=>$now->modify('-465 days')->format('Y-m-d'),'endDate'=>$now->format('Y-m-d'),
+        'dimensions'=>['date','device'],'rowLimit'=>2500,'dataState'=>'final','type'=>'web'
     ]));
-    $rows=$response['rows']??[];
+    // Daily tuples: clicks, impressions, weighted position sum, mobile, desktop, tablet clicks.
+    $days=[];
+    foreach ($response['rows']??[] as $row) {
+        [$date,$device]=$row['keys'];
+        $days[$date]??=[0,0,0,0,0,0];
+        $days[$date][0]+=(int)$row['clicks'];
+        $days[$date][1]+=(int)$row['impressions'];
+        $days[$date][2]+=$row['position']*$row['impressions'];
+        $slot=['MOBILE'=>3,'DESKTOP'=>4,'TABLET'=>5][$device]??null;
+        if ($slot!==null) $days[$date][$slot]+=(int)$row['clicks'];
+    }
+    ksort($days);
     $fields=['gsc'=>'Verified'];
-    if ($rows) {
-        $day=end($rows);
-        $fields+=['scDate'=>$day['keys'][0],'scClicks'=>(string)$day['clicks'],
-            'scViews'=>(string)$day['impressions'],'scPosition'=>(string)round($day['position'],2)];
+    if ($days) {
+        $date=array_key_last($days);
+        [$clicks,$views,$weight]=$days[$date];
+        $fields+=['scDate'=>$date,'scClicks'=>(string)$clicks,'scViews'=>(string)$views,
+            'scPosition'=>$views?(string)round($weight/$views,2):''];
     }
     try {
         $maps=scRequest($base.'/sitemaps',$token)['sitemap']??[];
@@ -79,7 +91,7 @@ function scReport(string $id,string $token): array {
         }
         $fields['scMap']=$status;
     } catch (Throwable $e) { /* Preserve the last sitemap result. */ }
-    return $fields;
+    return [$fields,$days];
 }
 function scStore(PDO $p,array $row,array $data,array $fields): void {
     if (!empty($data['scDate']) && ($fields['scDate']??'')<$data['scDate'])
@@ -102,24 +114,29 @@ function scSync(PDO $p,bool $force=false): array {
     if (!$lock || !flock($lock,LOCK_EX|LOCK_NB)) throw new RuntimeException('Sync busy.');
     try {
         $last=scState();
-        if (!$force && time()-($last['checked']??0)<86400) return $last;
+        if (!$force && isset($last['history']) && time()-($last['checked']??0)<86400) return $last;
         $token=scAccess();
         $sites=scRequest(SC_API,$token)['siteEntry']??[];
         try {$p->query('SELECT changed_by FROM ace_log WHERE 1=0');}
         catch (PDOException $e) {$p->exec('ALTER TABLE ace_log ADD COLUMN changed_by VARCHAR(190) NULL');}
         $results=[];
+        $history=[];
         foreach ($p->query('SELECT id,rev,data FROM ace_business')->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $data=json_decode($row['data'],true);
             $id=scMatch(trim($data['url']??'')?:($data['website']??''),$sites);
             $key=$row['id'];
             if (!$id) {$results[$key]='No matching property';continue;}
             try {
-                $fields=scReport($id,$token);
+                [$fields,$days]=scReport($id,$token);
+                $history[$key]=['site'=>trim($data['url']??'')?:($data['website']??''),'property'=>$id,'days'=>$days];
                 scStore($p,$row,$data,$fields);
-                $results[$key]=!isset($fields['scDate'])?'No data in 14 days':(!isset($fields['scMap'])?'Sitemap unavailable':($fields['scDate']<($data['scDate']??'')?'Newer entry kept':'Synced'));
-            } catch (Throwable $e) {$results[$key]='Sync failed';}
+                $results[$key]=!isset($fields['scDate'])?'No performance data':(!isset($fields['scMap'])?'Sitemap unavailable':($fields['scDate']<($data['scDate']??'')?'Newer entry kept':'Synced'));
+            } catch (Throwable $e) {
+                $results[$key]='Sync failed';
+                if (($last['history'][$key]['property']??null)===$id) $history[$key]=$last['history'][$key];
+            }
         }
-        $state=['checked'=>time(),'results'=>$results];
+        $state=['checked'=>time(),'results'=>$results,'history'=>$history];
         $file=scDirectory().'search-console-status.json';
         if (!file_put_contents($file.'.tmp',json_encode($state)) || !rename($file.'.tmp',$file)) throw new RuntimeException('Status unavailable.');
         return scState();

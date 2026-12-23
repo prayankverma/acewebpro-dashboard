@@ -35,14 +35,9 @@ metrics=[['Total Businesses',1,'purple',()=>true],['Live Websites',2,'green',d=>
 const toast=$('#toast');
 let scStatus={},scBusy=false
 function scResult(r){return scStatus.results?.[r.id]||'Not synced'}
-function scPanel(){
- const last=scStatus.checked?date(scStatus.checked*1000):'Never'
- const note=scStatus.configured?'Last check: '+esc(last)+' · Latest finalized day from Google': 'Google API disconnected · Manual entries available'
- return '<div class="tools"><strong>'+note+'</strong>'+(isOwner()&&scStatus.configured?(scBusy?'Syncing…':btn('Sync now','scSync','blue')):'')+'</div>'
-}
 async function syncSearch(force=false){
  if(preview||!isOwner()||!scStatus.configured||scBusy||busy||drawer.open)return
- if(!force&&Date.now()/1000-(scStatus.checked||0)<86400)return
+ if(!force&&scStatus.history&&Date.now()/1000-(scStatus.checked||0)<86400)return
  scBusy=true
  render()
  try{await api(force?'scSync':'scDue')}
@@ -63,7 +58,7 @@ async function api(op='list',items=[],password=''){
  if(!res.ok)throw Error('Server error '+res.status);
  let out=await res.json();if(out.error)throw Error(out.error);
  if(op==='logout'){location.reload();return false}
- if(out.login){document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
+ if(out.login){scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
  scStatus=out.searchConsole||{};account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
 }
 async function save(items,op='save'){
@@ -217,6 +212,7 @@ document.onclick=async e=>{
  let act=e.target.closest('[data-a]')?.dataset.a;if(!act)return;
  let [op,id,k]=act.split(':'),r=rows.find(x=>x.id===id);
  switch(op){
+ case 'scReview':scFilter=id;render();break;
  case 'scSync':await syncSearch(true);break;
  case 'gridOrder':reorderGrid();break;
  case 'gridSort':changeSort(+id);break;
@@ -253,6 +249,7 @@ document.onclick=async e=>{
 drawer.oninput=e=>{let k=e.target.dataset.field;if(k){draft.data[k]=e.target.value;if(tab===3)compare()}};
 document.onchange=e=>{
  let {id,key,filter,pref:p}=e.target.dataset,v=e.target.value;
+ if(e.target.dataset.sc){scPick[e.target.dataset.sc]=v;render();return}
  if(id){let r=structuredClone(rows.find(x=>x.id===id));r.data[key]=v;if(key.endsWith('_status'))r.data[key.split('_')[0]+'_Date']=today();if(['ga','gsc','site','ssl'].includes(key))r.data.webDate=today();render();save([r])}
  if(filter){filters[filter]=v;num=1;render();$('#filters').style.display='grid'}
  if(p){pref[p]=+v;localStorage.setItem('acePref',JSON.stringify(pref))}

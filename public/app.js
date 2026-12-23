@@ -213,6 +213,14 @@ document.onclick=async e=>{
  let [op,id,k]=act.split(':'),r=rows.find(x=>x.id===id);
  switch(op){
  case 'scReview':scFilter=id;render();break;
+ case 'scConnect':
+  if(!isOwner()||preview||scBusy)break;
+  try{
+   const {url}=await accountRequest('scOAuthStart')
+   if(new URL(url).origin!=='https://accounts.google.com')throw Error('Invalid Google address.')
+   location.assign(url)
+  }catch(e){notify(e.message)}
+  break;
  case 'scSync':await syncSearch(true);break;
  case 'gridOrder':reorderGrid();break;
  case 'gridSort':changeSort(+id);break;
@@ -260,7 +268,15 @@ $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page
 $('#bell').onclick=()=>go(5);
 $('#add').onclick=()=>{if(page===7)return domainForm();draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
-if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{if(ok)render()}).catch(()=>{
+if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{
+ if(!ok)return
+ const result=location.hash.match(/^#search-console-(connected|cancelled|failed)$/)?.[1]
+ if(!result)return render()
+ history.replaceState(null,'',location.pathname)
+ page=11;render()
+ if(result==='connected'&&scStatus.oauth)syncSearch(true)
+ else notify(result==='cancelled'?'Google connection cancelled.':'Connection failed. Sign in again and retry.')
+}).catch(()=>{
  const loading=$('#starting')
  loading.innerHTML='Unable to open your workspace. <button type="button">Try again</button>'
  loading.querySelector('button').onclick=()=>location.reload()

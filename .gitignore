@@ -23,3 +23,4 @@ device-test.html
 /private/config/search-console.json
 /private/search-console-status.json*
 /private/search-console.lock
+/private/config/google-oauth.json

@@ -126,11 +126,19 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
+    if (in_array($op,['scOAuthStart','scOAuthFinish'],true)) {
+        if ($account['me']['role']!=='owner') fail('Only the workspace owner can connect Google.');
+        try {
+            if ($op==='scOAuthStart') reply(['url'=>scOAuthStart()]);
+            scOAuthFinish($b);
+            reply(['connected'=>true]);
+        } catch (Throwable $e) { fail('Google authorization failed. Check the web client and reconnect.'); }
+    }
     if (in_array($op,['scSync','scDue'],true)) {
         if ($account['me']['role']!=='owner') fail('Only the owner can sync.');
-        if (!is_readable(scKey())) fail('Configure a Google service account first.');
+        if (!is_readable(scRefreshPath()) && !is_readable(scKey())) fail('Connect Google first.');
         try { scSync($p,$op==='scSync'); }
-        catch (Throwable $e) { fail('Sync unavailable. Check the service account, Google API and current sync status.'); }
+        catch (Throwable $e) { fail('Sync unavailable. Reconnect Google or check API access and sync status.'); }
     }
     if ($op === 'hostTest')
         reply(['count' => count(portfolioFetch())]);

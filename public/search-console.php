@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/google-oauth.php';
 const SC_API = 'https://www.googleapis.com/webmasters/v3/sites';
 const SC_TOKEN = 'https://oauth2.googleapis.com/token';
 function scDirectory(): string {
@@ -12,7 +13,7 @@ function scKey(): string {
 }
 function scState(): array {
     $state = json_decode((string)@file_get_contents(scDirectory().'search-console-status.json'), true);
-    return ['configured'=>is_readable(scKey())] + (is_array($state)?$state:[]);
+    return ['configured'=>is_readable(scRefreshPath())||is_readable(scKey()),'oauthReady'=>is_readable(scClientPath()),'oauth'=>is_readable(scRefreshPath())] + (is_array($state)?$state:[]);
 }
 function scRequest(string $url, string $token='', ?string $body=null): array {
     $ch = curl_init($url);
@@ -26,6 +27,9 @@ function scRequest(string $url, string $token='', ?string $body=null): array {
     return $out;
 }
 function scAccess(): string {
+    if (is_readable(scRefreshPath())) {
+        return scOAuthExchange(['grant_type'=>'refresh_token','refresh_token'=>trim((string)file_get_contents(scRefreshPath()))])['access_token'];
+    }
     $key=json_decode((string)@file_get_contents(scKey()),true);
     if (empty($key['client_email']) || empty($key['private_key'])) throw new RuntimeException('Missing service account.');
     $encode=static fn($v)=>rtrim(strtr(base64_encode($v),'+/','-_'),'=');

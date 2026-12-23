@@ -30,6 +30,7 @@ function scOverview(){
  }).join('')
  const title=scFilter==='review'?'Websites to review':scFilter==='all'?'All websites':names[scFilter]
  return '<section class="scBox scVerify"><div class="scTitle"><h2>Website verification</h2>'+
+ (isOwner()&&scStatus.oauthReady&&!scBusy?btn(scStatus.oauth?'Reconnect Google':'Connect Google','scConnect'):'')+
  (isOwner()&&scStatus.configured?(scBusy?'Syncing…':btn('Sync now','scSync','blue')):'')+
  '</div><div class="scSplit"><div class="scCounts">'+counters+'</div><div><div class="scTitle"><h3>'+title+'</h3>'+
  (scFilter==='review'?btn('View all '+rows.length,'scReview:all','link'):btn('Needs review','scReview:review','link'))+
@@ -104,7 +105,7 @@ function scPanel(){
  const records=rows.filter(r=>!scPick.company||r.id===scPick.company)
  const data=scSeries(records)
  const select=(k,name,items)=>'<select aria-label="'+name+'" data-sc="'+k+'">'+items.map(([v,t])=>'<option value="'+esc(v)+'" '+(scPick[k]===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'
- const note=scStatus.configured?'Last API check: '+(scStatus.checked?esc(date(scStatus.checked*1000)):'Never'):'Google API disconnected · Saved verification statuses'
+ const note=scStatus.configured?(scStatus.oauth?'Google OAuth':'Service account')+' · Last API check: '+(scStatus.checked?esc(date(scStatus.checked*1000)):'Never'):'Google API disconnected · Saved verification statuses'
  return '<div class="scDash">'+scOverview()+'<p>'+note+' · Missing access does not prove a site is unverified.</p><div class="scControls">'+
  select('company','Company',[['','All companies'],...rows.map(r=>[r.id,r.data.name])])+select('period','Reporting period',['7','28','90'].map(v=>[v,'Last '+v+' days']))+
  select('compare','Comparison',[['previous','Compare: Previous '+scPick.period+' days'],['year','Compare: 365 days earlier']])+'</div>'+

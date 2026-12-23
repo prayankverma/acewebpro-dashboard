@@ -1,0 +1,50 @@
+<?php
+declare(strict_types=1);
+
+const SC_SCOPE='https://www.googleapis.com/auth/webmasters.readonly';
+const SC_CALLBACK='https://workspace.acewebpro.com/oauth-return.html';
+function scClientPath(): string {return scDirectory().'config/google-oauth.json';}
+function scRefreshPath(): string {return scDirectory().'config/google-refresh.secret';}
+function scClient(): array {
+    $web=json_decode((string)@file_get_contents(scClientPath()),true)['web']??[];
+    if (empty($web['client_id']) || empty($web['client_secret'])) throw new RuntimeException('Missing Google web client.');
+    return ['client_id'=>$web['client_id'],'client_secret'=>$web['client_secret']];
+}
+function scOAuthStart(): string {
+    $client=scClient();
+    $state=bin2hex(random_bytes(32));
+    $verifier=bin2hex(random_bytes(48));
+    $_SESSION['scOAuth']=['state'=>$state,'verifier'=>$verifier,'expires'=>time()+600];
+    return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
+        'client_id'=>$client['client_id'],'redirect_uri'=>SC_CALLBACK,'scope'=>SC_SCOPE,
+        'access_type'=>'offline','prompt'=>'select_account consent','response_type'=>'code',
+        'state'=>$state,'code_challenge_method'=>'S256',
+        'code_challenge'=>rtrim(strtr(base64_encode(hash('sha256',$verifier,true)),'+/','-_'),'=')
+    ]);
+}
+function scOAuthExchange(array $args): array {
+    $tokens=scRequest(SC_TOKEN,'',http_build_query(scClient()+$args));
+    if (empty($tokens['access_token'])) throw new RuntimeException('Missing Google token.');
+    return $tokens;
+}
+function scOAuthFinish(array $request): void {
+    $session=$_SESSION['scOAuth']??null;
+    if (!$session || time()>$session['expires'] || !hash_equals($session['state'],(string)($request['state']??'')) || empty($request['code'])) {
+        throw new RuntimeException('Invalid authorization response.');
+    }
+    unset($_SESSION['scOAuth']);
+    $tokens=scOAuthExchange(['code'=>$request['code'],'code_verifier'=>$session['verifier'],
+        'grant_type'=>'authorization_code','redirect_uri'=>SC_CALLBACK]);
+    if (empty($tokens['refresh_token']) || !in_array(SC_SCOPE,explode(' ',$tokens['scope']??''),true)) throw new RuntimeException('Missing read access.');
+    scRequest(SC_API,$tokens['access_token']);
+    $path=scRefreshPath();
+    $temp=$path.'.'.bin2hex(random_bytes(12));
+    $mask=umask(0077);
+    try {
+        if (file_put_contents($temp,$tokens['refresh_token'],LOCK_EX)!==strlen($tokens['refresh_token']) || !rename($temp,$path))
+            throw new RuntimeException('Private storage unavailable.');
+    } finally {
+        umask($mask);
+        if (is_file($temp)) unlink($temp);
+    }
+}

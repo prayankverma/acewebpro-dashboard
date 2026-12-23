@@ -81,7 +81,7 @@ table thead th{background:#061a37;color:#fff}
 #panel .bizBrand summary{padding:2px;letter-spacing:2px}
 #panel .bizBrand img.companyMark{width:120px;height:40px;object-fit:contain;background:transparent;border:0;padding:0;border-radius:0}
 .portfolioCard>a,.bizContact div{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.portfolioCard>a{color:#104cff;text-decoration:none}
+.portfolioCard>a{color:#000;text-decoration:none}
 .bizContact,.bizStates{padding:9px 0;border-top:1px solid #cdd9e9}
 .bizContact{margin-top:10px}
 .bizContact svg,.bizButtons svg{vertical-align:middle;margin-right:8px}

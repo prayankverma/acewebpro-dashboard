@@ -26,6 +26,7 @@ function gridValues({r,text,entry,name,state,end}){
  case 5:values=[text,r.time];break
  case 7:values=[name,state,end,end];break
 
+ case 11:values=[d.url||d.website,d.gsc,d.scMap,d.scDate,d.scClicks,d.scViews,searchCtr(d),d.scPosition===''?null:Number(d.scPosition)||null];break
  case 9:values=[domainLabel(entry[0]),entry[1],entry[2],entry[3],activityAuthor(entry[4],entry[3])];break
  }
  return [d.name,...values]
@@ -43,7 +44,7 @@ function gridLayout(heads,list){
  list.sort((a,b)=>{
  const x=keys.get(a),y=keys.get(b),empty=v=>v==null||v===''
  if(empty(x)||empty(y))return Number(empty(x))-Number(empty(y))
- const delta=sort.name==='Rating'?Number(x)-Number(y):gridCollator.compare(x,y)
+ const delta=['Rating','CTR','Avg. position'].includes(sort.name)?Number(x)-Number(y):gridCollator.compare(x,y)
  return delta*sort.dir
  })
  }

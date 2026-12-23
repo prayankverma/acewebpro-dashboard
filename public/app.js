@@ -1,6 +1,6 @@
 'use strict';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),
-pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users'],
+pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users','Search Console'],
 nets=['Facebook','Instagram','LinkedIn','YouTube','X'],
 paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 21V4h12v17M15 9h6v12H2M7 8h4M7 12h4M7 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2','M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 17h18l-2-5V9a7 7 0 0 0-14 0v3zM10 20q2 3 4 0','M3 6h18M3 12h18M3 18h18M8 4v4M16 10v4M10 16v4','M2 20L12 3l10 17zM12 9v4M12 16v.2','M4 12l5 5L20 6','M12 3v9l5 3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M4 20V12M11 20V4M18 20V8'],
 icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[n]+'"/></svg>',
@@ -10,10 +10,11 @@ groups=[
 ...nets.map(n=>[n,['url:Profile URL','user:Username','email:Registered email','phone:Registered phone','status:Account status','Date:Last updated','notes:Remarks'].map(x=>n+'_'+x).join('|')]),
 ['Business information','gName:Business name on Google|maps:Google Maps URL|category:Primary category|secondary:Secondary categories|gmb:Verification status|profile:Profile status|listing:Listing ID'],
 ['Current contact details','gPhone:Primary phone|additional:Additional phone|gEmail:Business email|gWeb:Current website URL|whatsapp:WhatsApp number|booking:Booking URL|gAddress:Current address|city:City|state:State|country:Country|postal:Postal code|areas:Service areas|hours:Opening hours'],
-['Additional information','rating:Google rating|reviews:Total reviews|verifiedDate:Last verified|checkedDate:Last checked|method:Verification method|pending:Pending changes|internal:Internal notes']
+['Additional information','rating:Google rating|reviews:Total reviews|verifiedDate:Last verified|checkedDate:Last checked|method:Verification method|pending:Pending changes|internal:Internal notes'],
+['Search performance','scDate:Report date|scClicks:Clicks|scViews:Impressions|scPosition:Average position|scMap:Sitemap status|scNotes:Search Console notes']
 ].map(([title,s])=>[title,Object.fromEntries(s.split('|').map(f=>f.split(':')))]),
 labels=Object.assign({},...groups.map(x=>x[1])),contacts=Object.keys(groups[8][1]),
-options={site:['Live','In Development','Under Review','Down / Issue','Offline'],ga:['Connected','Not Connected','Pending'],gsc:['Verified','Pending','Not Verified'],gmb:['Verified','Pending','Not Verified'],ssl:['Valid','Expired','Missing','Pending'],profile:['Active','Suspended','Closed','Duplicate'],...Object.fromEntries(nets.map(n=>[n+'_status',['Active','Pending','Missing','Suspended','N/A']]))},
+options={scMap:['Success','Pending','Has errors','Could not fetch','Not submitted'],site:['Live','In Development','Under Review','Down / Issue','Offline'],ga:['Connected','Not Connected','Pending'],gsc:['Verified','Pending','Not Verified'],gmb:['Verified','Pending','Not Verified'],ssl:['Valid','Expired','Missing','Pending'],profile:['Active','Suspended','Closed','Duplicate'],...Object.fromEntries(nets.map(n=>[n+'_status',['Active','Pending','Missing','Suspended','N/A']]))},
 preview=!!window.samples,drawer=$('#drawer'),login=$('#login'),day=86400000,
 today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),
 date=t=>new Date(t).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}),
@@ -21,7 +22,7 @@ pref=JSON.parse(localStorage.getItem('acePref')||'{"size":10,"days":30}'),
 defaults=()=>Object.fromEntries(Object.keys(labels).map(k=>[k,''])),
 newRow=()=>({id:crypto.randomUUID(),rev:0,data:defaults(),log:[],time:Date.now()}),
 social=d=>nets.filter(n=>d[n+'_status']==='Active').length,
-tone=v=>['Live','Verified','Active','Valid','Connected'].includes(v)?'green':['In Development','Under Review','Pending'].includes(v)?'amber':['','N/A',undefined].includes(v)?'grey':'red',
+tone=v=>['Live','Success','Verified','Active','Valid','Connected'].includes(v)?'green':['In Development','Under Review','Pending'].includes(v)?'amber':['','N/A',undefined].includes(v)?'grey':'red',
 btn=(s,a,c='')=>'<button type="button" class="'+c+'" data-a="'+a+'">'+s+'</button>',
 url=v=>{try{let u=new URL(/^https?:\/\//i.test(v)?v:'https://'+v);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:''}catch{return ''}},
 link=v=>v&&url(v)?'<a href="'+esc(url(v))+'" target="_blank" rel="noopener noreferrer">'+esc(v)+' ↗</a>':'—',
@@ -130,8 +131,8 @@ function checkDaily(){
 if(!preview)setInterval(checkDaily,3600000)
 
 function render(){
- $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Original contact details and business records','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email'][page];
- $('nav').innerHTML=[0,1,2,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
+ $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Original contact details and business records','Domains, renewals and analytics','Manage five networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email','Manual tracking · Latest saved day per website'][page];
+ $('nav').innerHTML=[0,1,2,11,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
@@ -142,7 +143,7 @@ function render(){
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
  let subset=rows.filter(r=>(page===7||Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query))&&Object.entries(filters).every(([k,v])=>!v||r.data[k]===v)&&(metric<0||metrics[metric][3](r.data)));
  let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/pref.size));num=Math.min(num,max);
- let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by']][page];
+ let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by'],[],['Website','GSC','Sitemap','Report date','Clicks','Impressions','CTR','Avg. position']][page];
  activeGrid=gridLayout(heads,list);
  let body=list.slice((num-1)*pref.size,num*pref.size).map(({r,text,target,level,entry,name,state,end,key,domainKey:reminderKey})=>{
  let d=r.data,p=k=>pill(r,k),id=r.id,copy=k=>d[k]?esc(d[k])+btn('Copy','copy:'+id+':'+k,'link'):'—';
@@ -152,14 +153,17 @@ function render(){
  [link(d.url),p('site'),esc(d.tech),esc(expiry(d,'domainDate')),esc(d.hostDate),p('ssl'),p('ga'),p('gsc')],
  nets.map(n=>p(n+'_status')),
  [copy('gPhone'),link(d.gWeb),esc(d.city||d.gAddress),p('gmb'),d.rating?'★ '+esc(d.rating):'—'],
- ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[]][page];
- return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
+ ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
+ return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
  $('#panel').innerHTML=(page===7?hostPanel():'')+'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>'+(body.length?gridTable(activeGrid,body):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>';
 }
+function searchCtr(d){
+ return d.scClicks && Number(d.scViews)>0 ? 100*Number(d.scClicks)/Number(d.scViews) : null
+}
 function field(k){
- let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews'].includes(k)?'number':'text',
- control=options[k]?'<select>'+choices(options[k],draft.data[k],'Not recorded')+'</select>':/notes|pending|internal|hours|areas/i.test(k)?'<textarea rows=3>'+v+'</textarea>':'<input type="'+type+'" value="'+v+'" '+(k==='rating'?'min=0 max=5 step=0.1':k==='reviews'?'min=0 step=1':'')+'>';
+ let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews','scClicks','scViews','scPosition'].includes(k)?'number':'text',
+ control=options[k]?'<select>'+choices(options[k],draft.data[k],'Not recorded')+'</select>':/notes|pending|internal|hours|areas/i.test(k)?'<textarea rows=3>'+v+'</textarea>':'<input type="'+type+'" value="'+v+'" '+(k==='rating'?'min=0 max=5 step=0.1':k==='scPosition'?'min=1 step=any':['reviews','scClicks','scViews'].includes(k)?'min=0 step=1':'')+'>';
  return '<label>'+esc(labels[k])+(k==='name'?' *':'')+control.replace(/^<(\w+)/,'<$1 data-field="'+k+'"')+'</label>'
 }
 function compare(){
@@ -170,16 +174,22 @@ function compare(){
 function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+(domainLabel(k))),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
 function show(){
  let d=draft.data,group=i=>'<h3>'+groups[i][0]+'</h3><div class=fields>'+Object.keys(groups[i][1]).map(field).join('')+'</div>';
- drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header><div class=tabs>'+['Business','Website','Social media','GMB','History'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div><div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
+ drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header><div class=tabs>'+['Business','Website','Social media','GMB','History','Search Console'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div><div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
  [logoControls()+group(0)+link(d.website)+btn('Copy contact details','contact','link'),(matched(d)?'<p>Hostinger expiry · '+esc(matched(d).expiry||'Unavailable')+' · Manual date below</p>':'')+group(1)+link(d.url),
  nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(i+2)+link(d[n+'_url'])+'</details>').join(''),
  '<details open><summary>Compare Contact Details</summary><p>Red indicates a mismatch. Enter the full address in both records. Google details are entered manually.</p><div id=comparison></div></details>'+btn('Copy Google contact','contact','link')+link(d.maps)+' '+link(d.gWeb)+' '+link(d.booking)+group(7)+group(8)+'<h3>Contact details change history</h3>'+historyTable(draft.log.filter(x=>contacts.includes(x[0])))+(changed(draft)?btn('Mark changes reviewed','ack'):'')+group(9),
- '<h3>Change history</h3>'+historyTable(draft.log)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
+ '<h3>Change history</h3>'+historyTable(draft.log),
+ '<a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Open Google Search Console ↗</a><p>Enter one day of data. Saving replaces the previous snapshot. CTR is calculated from clicks and impressions.</p><div class=fields>'+field('gsc')+'</div>'+group(10)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
  if(account?.me.role==='viewer')drawer.querySelectorAll('[data-field]').forEach(x=>x.disabled=true);
  if(!drawer.open)drawer.showModal();drawer.scrollTop=0;if(tab===3)compare()
 }
 function valid(d){
  if(!d.name.trim())throw Error('Enter the business name on the Business tab.');
+ if(d.scClicks||d.scViews||d.scPosition){
+   if(!d.scDate)throw Error('Choose a report date on the Search Console tab.')
+   if([d.scClicks,d.scViews].some(v=>v&&(!/^\d+$/.test(v)||!Number.isSafeInteger(+v))))throw Error('Clicks and impressions must be whole numbers of zero or more.')
+   if(d.scPosition&&(!Number.isFinite(+d.scPosition)||+d.scPosition<1))throw Error('Average position must be at least 1.')
+ }
  for(let [k,v] of Object.entries(d)){
  if(['task','dueDate','stage'].includes(k))continue;
  if(!v)continue;

@@ -30,6 +30,17 @@ function db(): PDO {
 }
 require_once STORAGE.'portfolio.php';
 require_once __DIR__.'/accounts.php';
+require_once __DIR__.'/search-console.php';
+if (PHP_SAPI==='cli' && ($argv[1]??'')==='search-console') {
+    try {
+        $state=scSync(db(),true);
+        echo json_encode(array_count_values($state['results'])).PHP_EOL;
+        exit(in_array('Sync failed',$state['results'],true)?1:0);
+    } catch (Throwable $e) {
+        fwrite(STDERR,"Search Console sync failed. Check credentials, API access and database.".PHP_EOL);
+        exit(1);
+    }
+}
 if(PHP_SAPI==='cli'){
     if(($argv[1]??'')==='sync'){
         try{
@@ -83,6 +94,12 @@ try {
     if($op==='logout'){session_destroy();reply([]);}
     $p=db();
     $account=authorize($p,$op,$b);
+    if (in_array($op,['scSync','scDue'],true)) {
+        if ($account['me']['role']!=='owner') fail('Only the owner can sync.');
+        if (!is_readable(scKey())) fail('Configure a Google service account first.');
+        try { scSync($p,$op==='scSync'); }
+        catch (Throwable $e) { fail('Sync unavailable. Check the service account, Google API and current sync status.'); }
+    }
     if($op==='hostTest') reply(['count'=>count(portfolioFetch())]);
     if(in_array($op,['sync','dailyOn','dailyOff','due'],true)) reply(['portfolio'=>portfolio($p,$op)]);
     if($op==='save'||$op==='delete'){
@@ -156,6 +173,6 @@ try {
     foreach($p->query('SELECT * FROM ace_log ORDER BY seq DESC') as $l){
         if(isset($rows[$l['business']]))$rows[$l['business']]['log'][]=[$l['fieldname'],$l['before_value'],$l['after_value'],(int)$l['stamp'], $l['changed_by'] ?? null];
     }
-    reply(['rows'=>array_values($rows),'portfolio'=>$account['me']['role']==='owner'?portfolio($p):['domains'=>[]],'account'=>$account]);
+    reply(['searchConsole'=>scState(),'rows'=>array_values($rows),'portfolio'=>$account['me']['role']==='owner'?portfolio($p):['domains'=>[]],'account'=>$account]);
 }catch(PortfolioError $e){fail($e->getMessage());}catch(Throwable $e){fail('Database request failed. Check the connector and setup.');}
 

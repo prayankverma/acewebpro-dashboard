@@ -19,3 +19,7 @@ device-test.html
 
 /database.php
 *.secret
+
+/private/config/search-console.json
+/private/search-console-status.json*
+/private/search-console.lock

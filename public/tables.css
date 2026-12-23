@@ -48,31 +48,6 @@ table thead th{background:#061a37;color:#fff}
 #domainEntry .domainHint{font-size:13px;line-height:1.5}
 
 /* Businesses: logo directory */
-.bizTools,.bizActions,.bizViews{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.bizTools{padding:18px 20px 12px;align-items:flex-end}
-.bizTools strong{margin-right:auto;align-self:center;color:#061a37;font-size:16px}
-.bizTools label{display:grid;gap:5px;font-size:12px;color:#44536a;font-weight:600}
-.bizTools select{width:auto;max-width:100%;height:38px;padding:0 8px;background:#fff;color:#061a37;border:1px solid #d8e1ed;border-radius:8px;font-size:13px}
-.bizViews{gap:0;flex-wrap:nowrap}
-.bizViews button{display:grid;place-items:center;width:40px;height:38px;border:1px solid #d8e1ed;border-radius:8px 0 0 8px;padding:0}
-.bizViews button+button{border-radius:0 8px 8px 0}
-.bizViews [aria-pressed=true]{background:#215ef4;color:white;border-color:#215ef4}
-.bizActions{justify-content:flex-end;padding:0 20px 14px;gap:6px}
-.bizActions .link{margin-right:auto}
-.bizCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;padding:20px;background:#f4f7fc;border-block:1px solid #e2e8f0}
-#panel .bizTile{display:grid;place-items:center;height:124px;width:100%;padding:12px;border:1px solid #dbe4f0;border-radius:12px;background:white;box-shadow:0 2px 4px #061a3705;transition:none;transform:none}
-.bizTile:focus-visible{outline:3px solid #215ef4;outline-offset:2px}
-#panel .bizTile .logo{margin:0}
-#panel .bizTile img.companyMark{display:block;width:120px;height:40px;object-fit:contain;border:0;border-radius:0;background:transparent;padding:0}
-@media(max-width:700px){
- .bizTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
- .bizTools strong{grid-column:1/-1}
- .bizTools select{width:100%;min-width:0}
- .bizViews{grid-column:1/-1}
- .bizActions{padding:0 12px 12px}
- .bizCards{padding:10px;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr))}
- #panel .bizTile{height:94px;padding:8px}
-}
 .portfolio{background:#f0f5fc;--blue:#104cff;color:#081433}
 .portfolio #panel,.portfolio #lower{background:none;border:0;box-shadow:none;overflow:visible}
 .portfolio #subtitle,.portfolio #cards,.portfolio aside>small,.portfolio main>header>span,.portfolio #bell{display:none}
@@ -87,9 +62,9 @@ table thead th{background:#061a37;color:#fff}
 .portfolio #add{background:#104cff;color:white;padding:11px 18px;font-size:16px}
 .portfolioTools,.portfolioGrid{display:grid;gap:clamp(12px,1.3vw,22px)}
 .portfolioTools{grid-template-columns:minmax(0,3fr) 1fr 1fr auto;margin:20px 0}
-.portfolioTools #search,.portfolioTools select,.portfolioTools summary,.portfolioTools .bizViews button{height:44px;border:1px solid #bdcde4;background:white;font-size:15px;width:100%;margin:0}
-.portfolioTools .bizViews button{width:56px}
-.portfolioTools .bizViews [aria-pressed=true],.portfolioPages [aria-current]{background:#104cff;color:white;border-color:#104cff}
+.portfolioTools #search,.portfolioTools select,.portfolioTools summary{height:44px;border:1px solid #bdcde4;background:white;font-size:15px;width:100%;margin:0}
+.bizManage summary{text-align:center}
+.portfolioPages [aria-current]{background:#104cff;color:white;border-color:#104cff}
 #bizSearch{position:relative}
 #bizSearch:before{content:'';position:absolute;top:13px;left:15px;width:12px;height:12px;border:2px solid;border-radius:50%}
 #bizSearch:after{content:'';position:absolute;top:28px;left:27px;width:9px;height:2px;background:currentColor;transform:rotate(45deg)}
@@ -98,21 +73,20 @@ table thead th{background:#061a37;color:#fff}
 .portfolio #panel summary{list-style:none;cursor:pointer;padding:10px 12px;border-radius:8px;font-weight:500;white-space:nowrap}
 .portfolio #panel details>div{position:absolute;right:0;top:100%;background:white;padding:12px;display:grid;gap:8px;z-index:4;border:1px solid #d2deed;border-radius:10px;box-shadow:0 6px 24px #061a3720;min-width:145px}
 #bizFilters label{display:grid}
-.portfolioGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.portfolioCard{background:white;border:1px solid #d7e1ee;border-radius:15px;padding:14px clamp(13px,1.45vw,24px);box-shadow:0 4px 8px #061a370d;font-size:clamp(14px,1.17vw,18px);display:flex;flex-direction:column}
+.portfolioGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portfolioCard{background:white;border:1px solid #d7e1ee;border-radius:15px;padding:14px clamp(12px,1vw,18px);box-shadow:0 4px 8px #061a370d;font-size:clamp(14px,1vw,16px);display:flex;flex-direction:column}
 .bizBrand,.bizButtons,.portfolioPages{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .bizBrand{height:60px}
 .bizBrand details{align-self:start}
 #panel .bizBrand summary{padding:2px;letter-spacing:2px}
 #panel .bizBrand img.companyMark{width:120px;height:40px;object-fit:contain;background:transparent;border:0;padding:0;border-radius:0}
-.portfolioCard h2,.portfolioCard>a,.bizContact div{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.portfolioCard h2{font-size:1.2em;margin:5px 0 0;display:block}
+.portfolioCard>a,.bizContact div{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .portfolioCard>a{color:#104cff;text-decoration:none}
 .bizContact,.bizStates{padding:9px 0;border-top:1px solid #cdd9e9}
 .bizContact{margin-top:10px}
 .bizContact svg,.bizButtons svg{vertical-align:middle;margin-right:8px}
 .bizStates{display:grid;grid-template-columns:1fr 1.15fr 1fr;border-bottom:1px solid #cdd9e9;font-size:.88em;margin-bottom:11px;flex:1}
-.bizStates div+div{border-left:1px solid #cdd9e9;padding-left:clamp(6px,1vw,18px)}
+.bizStates div+div{border-left:1px solid #cdd9e9;padding-left:clamp(4px,.45vw,10px)}
 .bizStates b{display:block;font-weight:500;overflow-wrap:anywhere}
 .bizStates b:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:6px}
 .bizStates .good{color:#087a2b}.bizStates .bad{color:#ce1423}.bizStates .wait{color:#a65b00}
@@ -121,8 +95,9 @@ table thead th{background:#061a37;color:#fff}
 .portfolioPages{margin:28px 0;flex-wrap:wrap}
 .portfolioPages span{margin-right:auto}
 .portfolioPages button{min-width:36px}
-@media(max-width:1190px){.portfolioGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1190px){.portfolioGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:920px){.portfolioGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1050px){.portfolio .profile,.portfolio.fold .profile{display:none}.portfolio article>.row{padding-left:44px}.portfolio #menu{position:absolute;top:18px;left:12px}}
 @media(min-width:1051px){.portfolio #menu{display:none}}
-@media(max-width:800px){.portfolioTools{grid-template-columns:1fr 1fr auto}#bizSearch{grid-column:1/-1}#bizFilters>div{left:0;right:auto}.portfolioTools .bizViews button{width:36px}}
+@media(max-width:800px){.portfolioTools{grid-template-columns:1fr 1fr auto}#bizSearch{grid-column:1/-1}#bizFilters>div{left:0;right:auto}}
 @media(max-width:660px){.portfolioGrid{grid-template-columns:1fr}.portfolio article{padding:14px 10px}.portfolio #add{font-size:12px;padding:8px}.portfolio h1{font-size:20px;gap:4px}.portfolio h1 span{padding:2px 5px;font-size:13px}.portfolioTools select,.portfolio #panel summary{font-size:12px;padding:10px 4px}.portfolioPages span{width:100%}}

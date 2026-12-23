@@ -141,27 +141,26 @@ function checkDaily(){
 }
 if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch()},3600000)
 
-let businessView='cards',businessSort='A to Z'
+const businessPageSize=8
+let businessSort='A to Z'
 function businessToolbar(){
- const mode=(name,label,path)=>'<button data-a="businessView:'+name+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(businessView===name)+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+path+'"/></svg></button>'
  const controls=[['site','Website'],['gsc','GSC'],['gmb','GMB']].map(([k,label])=>
  '<label>'+label+'<select data-filter="'+k+'">'+choices([...options[k],'Not recorded'],filters[k],'All')+'</select></label>').join('')
  const active=Object.values(filters).filter(Boolean).length
  return '<div class="portfolioTools"><div id="bizSearch"></div><details id="bizFilters"><summary>'+(active?active+' filters applied':'All statuses')+' ▾</summary><div>'+controls+btn('Clear filters','bizClear')+'</div></details>'+
  '<select aria-label="Sort businesses" data-business-sort>'+choices(['A to Z','Z to A','Recently updated'],businessSort,'Saved order').replace('>A to Z<','>Sort: A–Z<').replace('>Z to A<','>Sort: Z–A<')+'</select>'+
- '<div class="bizViews">'+mode('cards','Logo cards','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7h-7z M14 14h7v7h-7z')+mode('list','Table view','M3 5h3m3 0h12M3 12h3m3 0h12M3 19h3m3 0h12')+'</div></div>'+
- (businessView==='list'?'<div class="bizActions">'+btn('Reorder','gridOrder')+btn('Import','import')+btn('Export Excel','export')+'</div>':'')
+ '<details class="bizManage"><summary>Manage ▾</summary><div>'+btn('Reorder','gridOrder')+btn('Import','import')+btn('Export Excel','export')+'</div></details></div>'
 }
 function businessCards(list){
- return '<div class="portfolioGrid">'+list.slice((num-1)*6,num*6).map(({r})=>{
+ return '<div class="portfolioGrid">'+list.slice((num-1)*businessPageSize,num*businessPageSize).map(({r})=>{
   const d=r.data,id=esc(r.id),name=esc(d.name),web=d.website||d.url,href=web&&url(web)
   const status=(key,label)=>{
    const value=d[key]||'—',tone=['Verified','Live'].includes(value)?'good':/issue|offline|not verified|suspended/i.test(value)?'bad':d[key]?'wait':''
    return '<div>'+label+'<b class="'+tone+'">'+esc(value==='Down / Issue'?'Issue':value)+'</b></div>'
   }
   const glyph=path=>'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+path+'"/></svg>'
-  return '<section class="portfolioCard"><div class="bizBrand">'+businessLogo(r)+'<details><summary aria-label="Actions for '+name+'">•••</summary><div>'+btn('Website','view:'+id+':1')+btn('GMB','view:'+id+':3')+btn('History','view:'+id+':4')+'</div></details></div>'+
-  '<h2 title="'+name+'">'+name+'</h2>'+(href?'<a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+esc(normal('website',web))+' ↗</a>':'<span>—</span>')+
+  return '<section class="portfolioCard" aria-label="'+name+'"><div class="bizBrand">'+businessLogo(r)+'<details><summary aria-label="Actions for '+name+'">•••</summary><div>'+btn('Website','view:'+id+':1')+btn('GMB','view:'+id+':3')+btn('History','view:'+id+':4')+'</div></details></div>'+
+  (href?'<a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+esc(normal('website',web))+' ↗</a>':'<span>—</span>')+
   '<div class="bizContact"><div>'+glyph('M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q7 23 3 5Z')+esc(d.phone||'—')+'</div><div>'+glyph('M2 4h20v16H2Z M2 5l10 8L22 5')+esc(d.email||'—')+'</div></div>'+
   '<div class="bizStates">'+status('site','Website')+status('gsc','GSC')+status('gmb','GMB')+'</div><div class="bizButtons">'+btn('View details →','view:'+id+':0')+(account?.me.role==='viewer'?'':btn(glyph('M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4')+' Edit','bizEdit:'+id))+'</div></section>'
  }).join('')+'</div>'
@@ -169,10 +168,10 @@ function businessCards(list){
 function portfolioPages(n,max){
  let buttons=''
  for(let i=Math.max(1,num-2);i<=Math.min(max,num+2);i++)buttons+='<button data-a="bizPage:'+i+'" '+(num===i?'aria-current="page"':'')+'>'+i+'</button>'
- return '<div class="portfolioPages"><span>Showing '+(n?(num-1)*6+1:0)+'–'+Math.min(num*6,n)+' of '+n+' businesses</span><button aria-label="Previous" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+buttons+'<button aria-label="Next" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>'
+ return '<div class="portfolioPages"><span>Showing '+(n?(num-1)*businessPageSize+1:0)+'–'+Math.min(num*businessPageSize,n)+' of '+n+' businesses</span><button aria-label="Previous" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+buttons+'<button aria-label="Next" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>'
 }
 function render(){
- const search=$('#search'),focused=document.activeElement===search,cardMode=page===1&&businessView==='cards',size=cardMode?6:pref.size
+ const search=$('#search'),focused=document.activeElement===search,cardMode=page===1,size=cardMode?businessPageSize:pref.size
  document.body.classList.toggle('portfolio',page===1)
  if(page===1){if(innerWidth>1050)document.body.classList.remove('fold');$('#account').before($('.profile'))}
  else $('main>header').append($('.profile'))
@@ -208,7 +207,7 @@ function render(){
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),esc(scResult(r)),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
  return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar(list.length):'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1&&businessView==='cards'?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>')
+ $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>')
  if(page===1){
   $('h1').insertAdjacentHTML('beforeend','<span>'+rows.length+'</span>')
   $('#bizSearch').append(search)
@@ -272,7 +271,6 @@ document.onclick=async e=>{
  case 'gridOrder':if(page===1)businessSort='custom';reorderGrid();break;
  case 'bizPage':num=+id;render();break;
  case 'bizEdit':draft=structuredClone(r);tab=0;show();drawer.querySelector('[data-field="name"]')?.focus();break;
- case 'businessView':num=1;businessView=id;render();break;
  case 'bizClear':query='';$('#search').value='';go(1);break;
  case 'gridSort':if(page===1)businessSort='custom';changeSort(+id);break;
  case 'auth':authEmail=login.querySelector('[name=email]')?.value||authEmail;signForm(id);break;

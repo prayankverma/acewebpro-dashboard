@@ -142,6 +142,23 @@ function fail($msg)
     reply(['error' => $msg]);
 }
 try {
+    if ($_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['psiPreview'])) {
+        $p=db();
+        authorize($p,'list',[]);
+        session_write_close();
+        $device=$_GET['device']??'';
+        if (!in_array($device,['mobile','desktop'],true)) {http_response_code(400);exit;}
+        $stmt=$p->prepare('SELECT data FROM ace_business WHERE id=?');
+        $stmt->execute([(string)$_GET['psiPreview']]);
+        $raw=$stmt->fetchColumn();
+        $origin=$raw?psiOrigin(json_decode($raw,true)):'';
+        $format=psiRead($origin)[$device]['preview']??'';
+        $file=psiCache($origin).'.'.$device;
+        if (!in_array($format,['jpeg','png','webp'],true)||!is_file($file)) {http_response_code(404);exit;}
+        header('Content-Type: image/'.$format);
+        readfile($file);
+        exit;
+    }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_ACE'] ?? '') !== '1')
         fail('Invalid request');
     $b = json_decode(file_get_contents('php://input'), true, 12, JSON_THROW_ON_ERROR);

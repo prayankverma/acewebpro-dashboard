@@ -20,7 +20,7 @@ function gridValues({r,text,entry,name,state,end}){
  switch(page){
  case 0:values=[d.site,d.ga,d.gsc,gbpDisplay(r).gmb];break
  case 1:values=[d.phone,d.website,d.email,r.time];break
- case 2:values=[d.url||d.website,d.site,...speedValues(r),d.tech,expiry(d,'domainDate'),d.hostDate,d.ssl,d.ga,d.gsc];break
+ case 2:values=[d.url||d.website,d.site,d.tech,expiry(d,'domainDate'),d.hostDate,d.ssl,d.ga,d.gsc];break
  case 3:values=nets.map(n=>d[n+'_status']);break
  case 4:values=gbpValues(r);break
  case 5:values=[text,r.time];break
@@ -44,7 +44,7 @@ function gridLayout(heads,list){
  list.sort((a,b)=>{
  const x=keys.get(a),y=keys.get(b),empty=v=>v==null||v===''
  if(empty(x)||empty(y))return Number(empty(x))-Number(empty(y))
- const delta=['Rating','CTR','Avg. position','Mobile','Desktop','Last test'].includes(sort.name)?Number(x)-Number(y):gridCollator.compare(x,y)
+ const delta=['Rating','CTR','Avg. position'].includes(sort.name)?Number(x)-Number(y):gridCollator.compare(x,y)
  return delta*sort.dir
  })
  }

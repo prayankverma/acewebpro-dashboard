@@ -5,9 +5,9 @@ function networkGroup(n){
  return [n,['url:Profile URL','user:Username','email:Registered email','phone:Registered phone','status:Account status','Date:Last updated','notes:Remarks'].map(x=>n+'_'+x).join('|')]
 }
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),
-pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users','Search Console','Google Analytics'],
+pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users','Search Console','Google Analytics','PageSpeed Insights'],
 nets=['Facebook','Instagram','LinkedIn','YouTube','X','TikTok'],
-paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 21V4h12v17M15 9h6v12H2M7 8h4M7 12h4M7 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2','M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 17h18l-2-5V9a7 7 0 0 0-14 0v3zM10 20q2 3 4 0','M3 6h18M3 12h18M3 18h18M8 4v4M16 10v4M10 16v4','M2 20L12 3l10 17zM12 9v4M12 16v.2','M4 12l5 5L20 6','M12 3v9l5 3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M4 20V12M11 20V4M18 20V8'],
+paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 21V4h12v17M15 9h6v12H2M7 8h4M7 12h4M7 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2','M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 17h18l-2-5V9a7 7 0 0 0-14 0v3zM10 20q2 3 4 0','M3 6h18M3 12h18M3 18h18M8 4v4M16 10v4M10 16v4','M2 20L12 3l10 17zM12 9v4M12 16v.2','M4 12l5 5L20 6','M12 3v9l5 3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M4 20V12M11 20V4M18 20V8','M2 19a10 10 0 1 1 20 0H2ZM12 15l5-6M11 15a1 1 0 1 0 2 0 1 1 0 1 0-2 0'],
 icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[n]+'"/></svg>',
 groups=[
 ['Original business details','name:Business name|phone:Primary phone|email:Business email|website:Website URL|address:Full address|notes:Business notes'],
@@ -155,7 +155,7 @@ async function hostOperation(op){
 function checkDaily(){
  if(!preview&&portfolio.configured&&portfolio.daily&&Date.now()-(portfolio.synced||0)>=86400000&&!login.open&&!drawer.open&&!document.hidden)hostOperation('due')
 }
-if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch();if(page===12&&!document.hidden)syncGA();if(page===4&&!document.hidden)syncGBP();if(page===2&&!document.hidden)runSpeed()},3600000)
+if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch();if(page===12&&!document.hidden)syncGA();if(page===4&&!document.hidden)syncGBP();if(page===13&&!document.hidden)runSpeed()},3600000)
 
 const businessPageSize=8
 let businessSort='A to Z'
@@ -191,22 +191,23 @@ function render(){
  document.body.classList.toggle('portfolio',page===1)
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
- $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare business records with Google Business Profiles','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email','Search performance and sitemap status','Website traffic and engagement from GA4'][page];
- $('nav').innerHTML=[0,1,2,11,12,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
+ $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare business records with Google Business Profiles','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop'][page];
+ $('nav').innerHTML=[0,1,2,13,11,12,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||page===11||page===12||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||page===11||page===12||page===13||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  if(page===4){renderGBP();return}
+ if(page===13){renderSpeed();return}
  if(page===12){renderGA();return}
  if(page===3){renderSocial();return}
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
  let subset=rows.filter(r=>(page===7||Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query))&&Object.entries(filters).every(([k,v])=>!v||(page===1&&v==='Not recorded'?!gbpDisplay(r)[k]:gbpDisplay(r)[k]===v))&&(metric<0||metrics[metric][3](gbpDisplay(r))));
  let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size));num=Math.min(num,max);
- let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Mobile','Desktop','Last test','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by'],[],['Website','API sync','GSC','Sitemap','Report date','Clicks','Impressions','CTR','Avg. position']][page];
+ let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by'],[],['Website','API sync','GSC','Sitemap','Report date','Clicks','Impressions','CTR','Avg. position']][page];
  activeGrid=gridLayout(heads,list);
  if(page===1&&businessSort!=='custom'){
   list.sort(({r:a},{r:b})=>businessSort==='Recently updated'?b.time-a.time:
@@ -217,14 +218,14 @@ function render(){
  let cells=[
  [p('site'),p('ga'),p('gsc'),p('gmb')],
  [copy('phone'),link(d.website),copy('email'),date(r.time)],
- [link(d.url||d.website),p('site'),...speedCells(r),esc(d.tech),esc(expiry(d,'domainDate')),esc(d.hostDate),p('ssl'),p('ga'),p('gsc')],
+ [link(d.url||d.website),p('site'),esc(d.tech),esc(expiry(d,'domainDate')),esc(d.hostDate),p('ssl'),p('ga'),p('gsc')],
  nets.map(n=>p(n+'_status')),
  [copy('gPhone'),link(d.gWeb),esc(d.city||d.gAddress),p('gmb'),d.rating?'★ '+esc(d.rating):'—'],
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),esc(scResult(r)),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
  return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():page===2?speedPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+(page===11?'':btn('Import','import'))+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
- if(page===2)queueMicrotask(()=>runSpeed())
+ $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+(page===11?'':btn('Import','import'))+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
+
  if(page===1){
   $('h1').insertAdjacentHTML('beforeend','<span>'+rows.length+'</span>')
  }

@@ -23,13 +23,13 @@ Serve only public/ via HTTPS. Configure ACE_HOSTINGER_TOKEN in the PHP server en
 The website tracker URL takes priority over the original business URL. Matching ignores case, www and paths. Other subdomains do not inherit a parent registration. The cache provides the expiry date for the table and reminder calculations, falling back to manual dates when unavailable. Excel exports keep the manually entered values. Registration status is separate from uptime. No hosting plan, billing, SSL, DNS or nameserver information is fetched.
 Run php private/test-portfolio.php for offline parser and cache checks. No token is needed.
 
-### Website Tracker performance scores
+### PageSpeed Insights
 
 Deploy public/pagespeed.php, public/pagespeed.js and public/pagespeed.css with the updated application. Google PageSpeed Insights measures the public homepage for the Website Tracker URL, falling back to the business website. Paths, queries and fragments are excluded. The scores are Lighthouse lab results, not real-user metrics.
 
 For reliable automated checks, enable PageSpeed Insights API in Google Cloud and restrict an API key to that API. Set ACE_PAGESPEED_KEY on the server or save the key as plain text in ace_private/config/pagespeed.secret outside public_html (local development uses private/config/pagespeed.secret). Never commit the key. Without a key, requests use shared quota.
 
-The owner or an editor opening Website Tracker starts due checks. Viewers can see cached results. The server checks each homepage at most once per 24 hours automatically after success. Failed requests retain previous scores and become eligible for retry after an hour. Retest bypasses the daily interval with a one-minute cooldown.
+The owner or an editor opening PageSpeed Insights starts due checks. Viewers can see cached results. The server checks each homepage at most once per 24 hours automatically after success. Failed requests retain previous scores and become eligible for retry after an hour. Retest bypasses the daily interval with a one-minute cooldown.
 
 For unattended checks, schedule this CLI command daily on Hostinger, replacing the example path with the absolute path to the deployed dashboard index.php.
 

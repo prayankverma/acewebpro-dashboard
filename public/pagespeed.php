@@ -21,7 +21,9 @@ function psiCache(string $origin): string {
 }
 function psiRead(string $origin): array {
     if (!$origin) return [];
-    return json_decode((string)@file_get_contents(psiCache($origin)),true)?:[];
+    $item=json_decode((string)@file_get_contents(psiCache($origin)),true)?:[];
+    if (($item['version']??0)<2) $item['next']=0;
+    return $item;
 }
 function psiState(array $rows): array {
     $items=[];
@@ -36,10 +38,9 @@ function psiMeasure(string $origin,array $previous): array {
     $handles=[];
     $key=psiKey();
     foreach (['mobile','desktop'] as $device) {
-        $params=['url'=>$origin,'category'=>'performance','strategy'=>$device,
-            'fields'=>'lighthouseResult(categories(performance(score)),runtimeError(code))'];
+        $params=['url'=>$origin,'strategy'=>$device,'category'=>'performance'];
         if ($key!=='') $params['key']=$key;
-        $ch=curl_init('https://www.googleapis.com/pagespeedonline/v5/runPagespeed?'.http_build_query($params));
+        $ch=curl_init('https://www.googleapis.com/pagespeedonline/v5/runPagespeed?'.http_build_query($params).'&category=accessibility&category=best-practices&category=seo');
         curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>6,CURLOPT_TIMEOUT=>55]);
         curl_multi_add_handle($multi,$ch);
         $handles[$device]=$ch;
@@ -49,13 +50,27 @@ function psiMeasure(string $origin,array $previous): array {
         if ($active&&$status===CURLM_OK&&curl_multi_select($multi,1.0)===-1) usleep(10000);
     } while ($active&&$status===CURLM_OK);
     $now=time();
-    $report=['attempted'=>$now,'next'=>$now+86400];
+    $report=['version'=>2,'attempted'=>$now,'next'=>$now+86400];
     foreach ($handles as $device=>$ch) {
         $code=curl_getinfo($ch,CURLINFO_HTTP_CODE);
         $result=json_decode((string)curl_multi_getcontent($ch),true)['lighthouseResult']??[];
         $score=$result['categories']['performance']['score']??null;
         if ($code===200 && empty($result['runtimeError']) && is_numeric($score) && $score>=0 && $score<=1) {
-            $report[$device]=['score'=>(int)round(100*$score),'checked'=>$now];
+            $audit=['score'=>(int)round(100*$score),'checked'=>$now];
+            foreach (['accessibility','best-practices','seo'] as $category) {
+                $value=$result['categories'][$category]['score']??null;
+                if (is_numeric($value)&&$value>=0&&$value<=1) $audit[$category]=(int)round(100*$value);
+            }
+            $image=$result['audits']['final-screenshot']['details']['data']??'';
+            $file=psiCache($origin).'.'.$device;
+            if (is_string($image)&&strlen($image)<2000000&&preg_match('~^data:image/(jpeg|png|webp);base64,~',$image,$match)) {
+                $bytes=base64_decode(substr($image,strlen($match[0])),true);
+                if ($bytes && file_put_contents($file.'.tmp',$bytes,LOCK_EX)===strlen($bytes)&&rename($file.'.tmp',$file)) {
+                    $audit['preview']=$match[1];
+                }
+            }
+            if (!isset($audit['preview'])&&is_file($file)) unlink($file);
+            $report[$device]=$audit;
         } else {
             $reason=match ($code) {
                 429=>'Google quota reached',403,401=>'Check PageSpeed API access',

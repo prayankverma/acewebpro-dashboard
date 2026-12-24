@@ -4,8 +4,8 @@
 .psiPage [data-band=fair]{--ink:#aa5800;--ring:#f8a52a;--tint:#fff8eb}
 .psiPage [data-band=poor]{--ink:#bb263d;--ring:#f04759;--tint:#fff1f3}
 .psiPage [data-band=none]{--ink:#687c97;--ring:#d8e1ed;--tint:#f7f9fc}
-.psiTotals>div,.psiBusiness,.psiPage .smPages{border:1px solid var(--edge);border-radius:13px;background:white;box-shadow:0 2px 6px #10294608}
-.psiTotals>div>span,.psiHeading>span,#psiProgress,.psiShot span{font-size:12px;color:#526781;font-weight:400}
+.psiFixes,.psiBusiness,.psiPage .smPages{border:1px solid var(--edge);border-radius:13px;background:white;box-shadow:0 2px 6px #10294608}
+.psiHeading>span,#psiProgress,.psiShot span{font-size:12px;color:#526781;font-weight:400}
 .psiMetric{display:grid;justify-items:center;align-content:center;gap:7px;text-align:center;font-size:12px;font-weight:600}
 .psiRing{--diameter:50px;--stroke:4px;display:grid;place-items:center;width:var(--diameter);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--ring) var(--score),var(--tint) 0);color:var(--ink)}
 .psiRing b{display:grid;place-items:center;width:calc(100% - 2 * var(--stroke));aspect-ratio:1;border-radius:50%;background:var(--tint);font-size:calc(var(--diameter)*.31);font-weight:600;font-variant-numeric:tabular-nums}
@@ -16,12 +16,7 @@
 .psiPage button,.psiPage select,.psiPage input{font:inherit;color:inherit;background:white;border:1px solid #ced9e8;border-radius:7px;padding:8px 12px;min-width:0}
 .psiPage button:disabled{opacity:.55;cursor:wait}
 .psiPage button[aria-pressed=true],.psiPage button[aria-current=page],#psiAll{background:var(--navy);color:white;border-color:var(--navy)}
-.psiTotals,.psiGrid,.psiScores{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.psiTotals>div{display:grid;grid-template-columns:1fr 45%;align-items:center;padding:15px 18px;gap:4px}
-.psiTotals strong,.psiTotals span{grid-column:1/-1}
-.psiTotals b{font-size:30px;color:var(--ink)}
-.psiTotals>div:first-child b{color:var(--navy)}
-.psiTotals svg{width:100%;max-height:36px;color:var(--ring)}
+.psiGrid,.psiScores{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .psiToolbar{margin:20px 0 14px}
 .psiToolbar strong{font-size:18px;margin-right:8px}
 .psiToolbar input{flex:1 1 160px}
@@ -51,10 +46,30 @@
 .psiPage .smPages{margin-top:15px;flex-wrap:wrap;height:auto;padding:12px}
 .psiPage .smPages button,.psiPage .smPages input,.psiPage .smPages select{padding:6px 8px}
 @container (max-width:959px){.psiGrid{grid-template-columns:1fr}}
-@container (max-width:720px){.psiTotals{grid-template-columns:1fr 1fr;gap:8px}.psiTotals>div{padding:12px}.psiToolbar strong{width:100%}}
+@container (max-width:720px){.psiToolbar strong{width:100%}}
 @container (max-width:440px){
  .psiBrand{flex-wrap:wrap}.psiSwitch{width:100%}.psiSwitch button{flex:1;justify-content:center}
  .psiScores{grid-template-columns:1fr 1fr;gap:10px}.psiRing{--diameter:50px}
  .psiBody{grid-template-columns:30% 1fr}.psiActions{width:100%;justify-content:space-between}
- .psiToolbar input{flex-basis:100%}.psiToolbar select{flex:1}.psiTotals b{font-size:23px}
+ .psiToolbar input{flex-basis:100%}.psiToolbar select{flex:1}
+}
+
+.psiFixes{padding:0 16px;max-height:360px;overflow:auto}
+.psiFixTitle,.psiFix{display:flex;align-items:center;gap:12px;padding:11px 0}
+.psiFixTitle{flex-wrap:wrap;position:sticky;top:0;background:white}
+.psiFixTitle strong{font-size:15px}
+.psiFixTitle span,.psiFix small{color:#526781;font-size:12px}
+.psiFixTitle button{margin-left:auto;padding:5px 10px}
+.psiFix{display:grid;grid-template-columns:38px minmax(120px,22%) 1fr auto;border-top:1px solid var(--edge);line-height:1.45;overflow-wrap:anywhere}
+.psiFix>b{background:var(--tint);color:var(--ink);border-radius:8px;text-align:center;padding:6px 0;font-size:15px}
+.psiFix small{display:block}
+.psiFix a,.psiAdvice summary{color:#1855a5;cursor:pointer;font-size:12px;font-weight:600}
+.psiAdvice{color:#344960}
+.psiAdvice details{padding-top:3px}
+.psiAdvice details div{margin-top:5px}
+@container (max-width:650px){
+ .psiFix{grid-template-columns:38px 1fr auto}
+ .psiAdvice{grid-column:1/-1;grid-row:2}
+ .psiFixTitle span{display:none}
+ .psiFixTitle{gap:5px}
 }

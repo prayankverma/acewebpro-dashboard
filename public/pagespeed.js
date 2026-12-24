@@ -14,21 +14,30 @@ function speedRing(value,label){
 const speedViews=new Map()
 const speedView=r=>speedViews.get(r.id)||'mobile'
 const speedAudit=r=>speedItem(r)[speedView(r)]||{}
+let showAllFixes=false
 function speedSummary(){
- const audits=rows.map(speedAudit).filter(a=>Number.isInteger(a.score))
- const stats=values=>[values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):'—',...['good','fair','poor'].map(b=>values.filter(v=>speedBand(v)===b).length)]
- const totals=stats(audits.map(a=>a.score))
- const trend=[]
- for(let i=7;i>=0;i--){
-  const values=audits.map(a=>i?a.history?.at(-i):a.score)
-  if(values.length&&values.every(Number.isInteger))trend.push(stats(values))
+ const issues=[]
+ for(const r of rows){
+  const item=speedItem(r)
+  if(!item.origin)continue
+  for(const device of speedDevices){
+   const audit=item[device]
+   if(Number.isInteger(audit?.score)&&audit.score<90)issues.push({r,device,audit,origin:item.origin})
+  }
  }
- return '<div class="psiTotals">'+['Avg. performance','Good','Needs improvement','Poor'].map((label,i)=>{
-  const values=trend.map(v=>v[i]),min=Math.min(...values),range=Math.max(...values)-min
-  const points=values.map((v,j)=>j*90/(values.length-1)+','+(range?29-25*(v-min)/range:16)).join(' ')
-  const chart=values.length>1?'<svg aria-hidden="true" viewBox="-2 0 94 34"><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" points="'+points+'"/></svg>':''
-  return '<div data-band="'+['good','good','fair','poor'][i]+'"><strong>'+label+'</strong><b>'+totals[i]+'</b>'+chart+'<span>'+[audits.length+' of '+rows.length+' scored','90–100','50–89','0–49'][i]+'</span></div>'
- }).join('')+'</div>'
+ if(!issues.length)return ''
+ issues.sort((a,b)=>a.audit.score-b.audit.score)
+ const visible=showAllFixes?issues:issues.slice(0,3)
+ return '<section class="psiFixes"><div class="psiFixTitle"><strong>Recommended fixes</strong><span>Performance below 90 &middot; Lowest scores first</span>'+
+ (issues.length>3?'<button type="button" data-fixes aria-expanded="'+showAllFixes+'">'+(showAllFixes?'Show fewer':'View all ('+issues.length+')')+'</button>':'')+'</div>'+
+ visible.map(({r,device,audit,origin})=>{
+  const suggestions=audit.recommendations
+  const tip=audit.error?'Last test failed. Retest to update this score.':suggestions?.length?suggestions[0]:
+   suggestions?'Open the report to review performance diagnostics.':'Retest to get recommendations for this site.'
+  const more=!audit.error&&suggestions?.length>1?'<details><summary>More fixes ('+(suggestions.length-1)+')</summary>'+suggestions.slice(1).map(t=>'<div>'+esc(t)+'</div>').join('')+'</details>':''
+  return '<div class="psiFix"><b data-band="'+speedBand(audit.score)+'">'+audit.score+'</b><div><strong>'+esc(r.data.name)+'</strong><small>'+(device==='mobile'?'Mobile':'Desktop')+(audit.error?' &middot; Last saved':'')+'</small></div>'+
+   '<div class="psiAdvice">'+esc(tip)+more+'</div><a target="_blank" rel="noopener noreferrer" href="https://pagespeed.web.dev/analysis?url='+encodeURIComponent(origin)+'&amp;form_factor='+device+'">Full report &#8599;</a></div>'
+ }).join('')+'</section>'
 }
 function speedBusiness(r){
  const item=speedItem(r),device=speedView(r),audit=speedAudit(r),name=esc(r.data.name),testing=item.origin&&speedCurrent===item.origin
@@ -67,7 +76,7 @@ function speedPause(){
  return 'Google rate limit reached. Retry after '+until+'. '+(speedState.keyed?'Check the project quota if this continues.':'No PageSpeed API key configured on the server.')
 }
 function speedProgress(){
- return esc(speedCurrent?'Testing '+speedCurrent:speedPause()||speedMessage||'Daily checks · Summary follows each selected device')
+ return esc(speedCurrent?'Testing '+speedCurrent:speedPause()||speedMessage||'Daily checks for mobile and desktop')
 }
 function renderSpeed(){
  const select=(key,label,options)=>'<select aria-label="'+label+'" data-psi="'+key+'">'+Object.entries(options).map(([v,text])=>'<option value="'+v+'" '+(speedPick[key]===v?'selected':'')+'>'+text+'</option>').join('')+'</select>'
@@ -92,6 +101,11 @@ function updateSpeed(){
  $('#psiList').innerHTML=speedList()
 }
 document.addEventListener('click',e=>{
+ if(e.target.closest('[data-fixes]')){
+  showAllFixes=!showAllFixes
+  $('#psiSummary').innerHTML=speedSummary()
+  return
+ }
  const button=e.target.closest('.psiSwitch [data-device]')
  if(!button)return
  const id=button.closest('.psiBusiness').dataset.business

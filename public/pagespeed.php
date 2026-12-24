@@ -39,6 +39,36 @@ function psiState(array $rows): array {
     }
     return ['pausedUntil'=>psiPausedUntil(),'keyed'=>psiKey()!=='','items'=>$items];
 }
+// Store only actionable findings from this device's Lighthouse report.
+function psiRecommendations(array $audits): array {
+    $actions=[
+        'render-blocking-insight'=>'Defer noncritical scripts and inline critical CSS.',
+        'render-blocking-resources'=>'Defer noncritical scripts and inline critical CSS.',
+        'image-delivery-insight'=>'Resize oversized images and serve compressed WebP or AVIF files.',
+        'uses-optimized-images'=>'Compress large images before serving them.',
+        'uses-responsive-images'=>'Use responsive image sizes for the displayed width.',
+        'unused-javascript'=>'Remove unused scripts or load them only when needed.',
+        'unused-css-rules'=>'Remove unused CSS and split large stylesheets by page.',
+        'server-response-time'=>'Check page caching and slow server requests.',
+        'document-latency-insight'=>'Check redirects, server response time and HTML compression.',
+        'font-display-insight'=>'Use font-display: swap or optional for web fonts.',
+        'lcp-discovery-insight'=>'Load the main image early and avoid lazy-loading it.',
+        'cache-insight'=>'Increase cache lifetimes for versioned static files.',
+        'bootup-time'=>'Reduce JavaScript execution by delaying nonessential widgets.',
+        'layout-shifts'=>'Reserve space for images and dynamically inserted content.',
+        'uses-text-compression'=>'Enable Brotli or gzip for text assets.'
+    ];
+    $ranked=[];
+    foreach ($actions as $id=>$action) {
+        $a=$audits[$id]??[];
+        if (!is_numeric($a['score']??null)||$a['score']>=1) continue;
+        $ms=max(0,(int)($a['details']['overallSavingsMs']??0),
+            (int)($a['metricSavings']['LCP']??0),(int)($a['metricSavings']['FCP']??0));
+        $ranked[$action]=max($ranked[$action]??0,$ms);
+    }
+    arsort($ranked);
+    return array_slice(array_keys($ranked),0,3);
+}
 function psiMeasure(string $origin,array $previous): array {
     $multi=curl_multi_init();
     $handles=[];
@@ -63,6 +93,7 @@ function psiMeasure(string $origin,array $previous): array {
         $score=$result['categories']['performance']['score']??null;
         if ($code===200 && empty($result['runtimeError']) && is_numeric($score) && $score>=0 && $score<=1) {
             $audit=['score'=>(int)round(100*$score),'checked'=>$now];
+            $audit['recommendations']=psiRecommendations($result['audits']??[]);
             $prior=$previous[$device]??[];
             if (isset($prior['score'])) {
                 $audit['history']=array_slice(array_merge($prior['history']??[],[$prior['score']]),-7);

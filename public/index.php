@@ -183,6 +183,13 @@ try {
             if (!is_array($d) || count($d) > 150 || trim($d['name'] ?? '') === '')
                 fail('Business name required.');
             $prev = json_decode($old['data'] ?? '{}', true);
+            // Only scStore may write the Google snapshot, including during workbook imports.
+            foreach (['gsc', 'scDate', 'scClicks', 'scViews', 'scPosition', 'scMap'] as $key) {
+                unset($d[$key]);
+                if (array_key_exists($key, $prev)) {
+                    $d[$key] = $prev[$key];
+                }
+            }
             $t = time() * 1000;
             $logo = $prev['companyLogo'] ?? '';
             unset($prev['companyLogo'], $d['companyLogo']);

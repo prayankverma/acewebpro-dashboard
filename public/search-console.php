@@ -98,8 +98,6 @@ function scReport(string $id,string $token): array {
     return [$fields,$days];
 }
 function scStore(PDO $p,array $row,array $data,array $fields): void {
-    if (!empty($data['scDate']) && ($fields['scDate']??'')<$data['scDate'])
-        unset($fields['scDate'],$fields['scClicks'],$fields['scViews'],$fields['scPosition']);
     $changes=array_diff_assoc($fields,$data);
     if (!$changes) return;
     $stamp=time()*1000;
@@ -134,7 +132,7 @@ function scSync(PDO $p,bool $force=false): array {
                 [$fields,$days]=scReport($id,$token);
                 $history[$key]=['site'=>trim($data['url']??'')?:($data['website']??''),'property'=>$id,'days'=>$days];
                 scStore($p,$row,$data,$fields);
-                $results[$key]=!isset($fields['scDate'])?'No performance data':(!isset($fields['scMap'])?'Sitemap unavailable':($fields['scDate']<($data['scDate']??'')?'Newer entry kept':'Synced'));
+                $results[$key]=!isset($fields['scDate'])?'No performance data':(!isset($fields['scMap'])?'Sitemap unavailable':'Synced');
             } catch (Throwable $e) {
                 $results[$key]='Sync failed';
                 if (($last['history'][$key]['property']??null)===$id) $history[$key]=$last['history'][$key];

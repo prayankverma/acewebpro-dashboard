@@ -1,4 +1,5 @@
 'use strict';
+const scManaged=new Set(['gsc','scDate','scClicks','scViews','scPosition','scMap'])
 function networkGroup(n){
  return [n,['url:Profile URL','user:Username','email:Registered email','phone:Registered phone','status:Account status','Date:Last updated','notes:Remarks'].map(x=>n+'_'+x).join('|')]
 }
@@ -92,7 +93,10 @@ function reminders(r){
  return list
 }
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
-function pill(r,k){let v=r.data[k];return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
+function pill(r,k){
+ let v=r.data[k]
+ if(scManaged.has(k))return '<span class="pill '+tone(v)+'">'+esc(v||'—')+'</span>'
+ return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
 function table(headers,body){
  const unit={User:'users',Domain:'domains',Field:headers[1]==='Original'?'fields':'changes'}[headers[0]]||'records'
  const choice=tableSize(unit),size=choice==='all'?Math.max(1,body.length):choice
@@ -216,7 +220,7 @@ function render(){
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),esc(scResult(r)),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
  return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
+ $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+(page===11?'':btn('Import','import'))+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
  if(page===1){
   $('h1').insertAdjacentHTML('beforeend','<span>'+rows.length+'</span>')
  }
@@ -225,8 +229,9 @@ function searchCtr(d){
  return d.scClicks && Number(d.scViews)>0 ? 100*Number(d.scClicks)/Number(d.scViews) : null
 }
 function field(k){
- let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews','scClicks','scViews','scPosition'].includes(k)?'number':'text',
- control=options[k]?'<select>'+choices(options[k],draft.data[k],'Not recorded')+'</select>':/notes|pending|internal|hours|areas/i.test(k)?'<textarea rows=3>'+v+'</textarea>':'<input type="'+type+'" value="'+v+'" '+(k==='rating'?'min=0 max=5 step=0.1':k==='scPosition'?'min=1 step=any':['reviews','scClicks','scViews'].includes(k)?'min=0 step=1':'')+'>';
+ if(scManaged.has(k))return '<div><small>'+esc(labels[k])+'</small><p>'+esc(draft.data[k]||'—')+'</p></div>'
+ let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews'].includes(k)?'number':'text',
+ control=options[k]?'<select>'+choices(options[k],draft.data[k],'Not recorded')+'</select>':/notes|pending|internal|hours|areas/i.test(k)?'<textarea rows=3>'+v+'</textarea>':'<input type="'+type+'" value="'+v+'" '+(k==='rating'?'min=0 max=5 step=0.1':['reviews'].includes(k)?'min=0 step=1':'')+'>';
  return '<label>'+esc(labels[k])+(k==='name'?' *':'')+control.replace(/^<(\w+)/,'<$1 data-field="'+k+'"')+'</label>'
 }
 function compare(){
@@ -242,19 +247,15 @@ function show(){
  nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(groups.findIndex(([title])=>title===n))+link(d[n+'_url'])+'</details>').join(''),
  '<details open><summary>Compare Contact Details</summary><p>Red indicates a mismatch. Enter the full address in both records. Google details are entered manually.</p><div id=comparison></div></details>'+btn('Copy Google contact','contact','link')+link(d.maps)+' '+link(d.gWeb)+' '+link(d.booking)+group(7)+group(8)+'<h3>Contact details change history</h3>'+historyTable(draft.log.filter(x=>contacts.includes(x[0])))+(changed(draft)?btn('Mark changes reviewed','ack'):'')+group(9),
  '<h3>Change history</h3>'+historyTable(draft.log),
- '<a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Open Google Search Console ↗</a><p>You can enter one day manually. Google sync replaces matching or older figures. Saving replaces the previous snapshot. CTR is calculated from clicks and impressions.</p><div class=fields>'+field('gsc')+'</div>'+group(10)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
+ '<a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Open Google Search Console ↗</a><p>Google Search Console updates these values during sync. Only notes can be edited here.</p><div class=fields>'+field('gsc')+'<div><small>CTR</small><p>'+(searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%')+'</p></div></div>'+group(10)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
  if(account?.me.role==='viewer')drawer.querySelectorAll('[data-field]').forEach(x=>x.disabled=true);
  if(!drawer.open)drawer.showModal();drawer.scrollTop=0;if(tab===3)compare()
 }
 function valid(d){
  if(!d.name.trim())throw Error('Enter the business name on the Business tab.');
- if(d.scClicks||d.scViews||d.scPosition){
-   if(!d.scDate)throw Error('Choose a report date on the Search Console tab.')
-   if([d.scClicks,d.scViews].some(v=>v&&(!/^\d+$/.test(v)||!Number.isSafeInteger(+v))))throw Error('Clicks and impressions must be whole numbers of zero or more.')
-   if(d.scPosition&&(!Number.isFinite(+d.scPosition)||+d.scPosition<1))throw Error('Average position must be at least 1.')
- }
+
  for(let [k,v] of Object.entries(d)){
- if(['task','dueDate','stage'].includes(k))continue;
+ if(scManaged.has(k)||['task','dueDate','stage'].includes(k))continue;
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
@@ -318,7 +319,7 @@ document.onchange=e=>{
  let {id,key,filter,pref:p}=e.target.dataset,v=e.target.value;
  if(e.target.dataset.social){filters[e.target.dataset.social]=e.target.type==='checkbox'?e.target.checked:v;num=1;render();return}
  if(e.target.dataset.sc){scPick[e.target.dataset.sc]=v;render();return}
- if(id){let r=structuredClone(rows.find(x=>x.id===id));r.data[key]=v;if(key.endsWith('_status'))r.data[key.split('_')[0]+'_Date']=today();if(['ga','gsc','site','ssl'].includes(key))r.data.webDate=today();render();save([r])}
+ if(id&&!scManaged.has(key)){let r=structuredClone(rows.find(x=>x.id===id));r.data[key]=v;if(key.endsWith('_status'))r.data[key.split('_')[0]+'_Date']=today();if(['ga','site','ssl'].includes(key))r.data.webDate=today();render();save([r])}
  if(e.target.hasAttribute('data-business-sort')){businessSort=v||'custom';num=1;render();return}
  if(filter){filters[filter]=v;num=1;render();if(page!==1)$('#filters').style.display='grid'}
  if(p){pref[p]=+v;localStorage.setItem('acePref',JSON.stringify(pref))}

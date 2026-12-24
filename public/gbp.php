@@ -5,8 +5,11 @@ const GBP_ACCOUNTS='https://mybusinessaccountmanagement.googleapis.com/v1/accoun
 const GBP_INFO='https://mybusinessbusinessinformation.googleapis.com/v1/';
 const GBP_FIELDS='name,title,phoneNumbers,websiteUri,storefrontAddress,regularHours,categories,metadata,openInfo';
 function gbpPath(): string {return scDirectory().'config/business-profile.secret';}
+function gbpTrackingPath(): string {return scDirectory().'gbp-enabled.secret';}
+function gbpEnabled(): bool {return @file_get_contents(gbpTrackingPath())==='1';}
 function gbpConfig(): array {
-    return ['configured'=>is_readable(gbpPath()),'oauthReady'=>is_readable(scClientPath())];
+    $enabled=gbpEnabled();
+    return ['enabled'=>$enabled,'configured'=>$enabled && is_readable(gbpPath()),'oauthReady'=>is_readable(scClientPath())];
 }
 function gbpPages(string $url,string $key,string $token,array $params=[]): Generator {
     do {

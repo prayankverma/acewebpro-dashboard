@@ -169,6 +169,14 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
+    if ($op==='gbpTracking') {
+        if ($account['me']['role']!=='owner' || !is_bool($b['enabled']??null)) fail('Invalid tracking request.');
+        if (file_put_contents(gbpTrackingPath(),$b['enabled']?'1':'0',LOCK_EX)!==1) fail('Could not save tracking preference.');
+        reply(['gbp'=>gbpConfig()]);
+    }
+    if (($op==='gbpRead'||$op==='gbpOAuthStart'||($op==='scOAuthFinish'&&!empty($_SESSION['scOAuth']['gbp'])))&&!gbpEnabled()) {
+        fail('Automatic GMB tracking is off. Refresh to see saved details.');
+    }
     if (in_array($op,['scOAuthStart','gaOAuthStart','gbpOAuthStart','scOAuthFinish'],true)) {
         if ($account['me']['role']!=='owner') fail('Only the workspace owner can connect Google.');
         try {
@@ -176,7 +184,19 @@ try {
             scOAuthFinish($b);
             unset($_SESSION['gbpRead']);
             reply(['connected'=>true]);
-        } catch (Throwable $e) { fail('Google authorization failed. Check the web client and reconnect.'); }
+        } catch (Throwable $e) {
+            if ($op==='scOAuthFinish' && str_starts_with((string)($b['state']??''),'gbp-')) {
+                $reason=match ($e->getMessage()) {
+                    'Invalid authorization response.'=>'session',
+                    'Private storage unavailable.'=>'storage',
+                    'Missing read access.'=>'permission',
+                    'disabled','quota','forbidden','permission','unavailable','refresh'=>$e->getMessage(),
+                    default=>'exchange'
+                };
+                reply(['connected'=>false,'reason'=>$reason]);
+            }
+            fail('Google authorization failed. Check the web client and reconnect.');
+        }
     }
     if ($op==='pageSpeed') {
         if (!in_array($account['me']['role'],['owner','editor'],true)) fail('Read-only access.');

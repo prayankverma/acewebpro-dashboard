@@ -37,8 +37,16 @@ function scOAuthFinish(array $request): void {
         'grant_type'=>'authorization_code','redirect_uri'=>SC_CALLBACK]);
     $gbp=$session['gbp']??false;
     $ga=$session['ga']??false;
-    if (empty($tokens['refresh_token']) || !in_array($gbp?GBP_SCOPE:($ga?GA_SCOPE:SC_SCOPE),explode(' ',$tokens['scope']??''),true)) throw new RuntimeException('Missing read access.');
-    scRequest($gbp?GBP_ACCOUNTS.'?pageSize=1':($ga?GA_ADMIN.'accountSummaries?pageSize=1':SC_API),$tokens['access_token']);
+    if (empty($tokens['refresh_token'])) throw new RuntimeException('refresh');
+    if (!in_array($gbp?GBP_SCOPE:($ga?GA_SCOPE:SC_SCOPE),explode(' ',$tokens['scope']??''),true)) throw new RuntimeException('Missing read access.');
+    if ($gbp) {
+        try {scRequest(GBP_ACCOUNTS.'?pageSize=1',$tokens['access_token']);}
+        catch (Throwable $e) {
+            throw new RuntimeException(match ($e->getCode()) {
+                1001=>'disabled',429=>'quota',403=>'forbidden',401=>'permission',default=>'unavailable'
+            });
+        }
+    } else scRequest($ga?GA_ADMIN.'accountSummaries?pageSize=1':SC_API,$tokens['access_token']);
     $path=$gbp?gbpPath():($ga?gaRefreshPath():scRefreshPath());
     if ($ga) {
         $lock=fopen(scDirectory().'analytics.lock','c');

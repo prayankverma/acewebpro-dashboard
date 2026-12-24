@@ -23,7 +23,10 @@ function scRequest(string $url, string $token='', ?string $body=null): array {
     $response=curl_exec($ch);
     $code=curl_getinfo($ch,CURLINFO_HTTP_CODE);
     $out=json_decode((string)$response,true);
-    if ($code!==200 || !is_array($out)) throw new RuntimeException('Google request failed ('.$code.').');
+    if ($code!==200 || !is_array($out)) {
+        $reason=$out['error']['details'][0]['reason']??'';
+        throw new RuntimeException('Google request failed ('.$code.').',$reason==='SERVICE_DISABLED'?1001:$code);
+    }
     return $out;
 }
 function scAccess(): string {

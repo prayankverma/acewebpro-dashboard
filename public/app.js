@@ -285,6 +285,18 @@ document.onclick=async e=>{
  case 'gaCompany':gaPick.company=id;gaPick.filter='all';render();break;
  case 'speedCheck':runSpeed(id);break;
  case 'gaSync':await syncGA(true);break;
+ case 'gbpTracking':{
+  const enabled=!gbpConfig.enabled
+  if(enabled&&!confirm('Enable automatic Google Business Profile checks for this workspace? A saved connection will be reused.'))break
+  try{
+   const result=await accountRequest('gbpTracking',{enabled})
+   resetGBP()
+   gbpConfig=result.gbp
+   num=1;render()
+   if(enabled&&gbpConfig.configured)await syncGBP()
+  }catch(e){notify(e.message)}
+  break
+ }
  case 'gbpSync':await syncGBP(true);break;
  case 'gbpFilter':gbpFilter=id;num=1;render();break;
  case 'gbpConnect':
@@ -356,12 +368,26 @@ $('#add').onclick=()=>{if(page===7)return domainForm();draft=newRow();tab=0;show
 login.oncancel=e=>e.preventDefault();
 if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{
  if(!ok)return
- const gbpResult=location.hash.match(/^#gbp-(connected|cancelled|failed)$/)?.[1]
+ const gbpResult=location.hash.match(/^#gbp-(connected|cancelled|failed|disabled|quota|forbidden|permission|unavailable|refresh|storage|exchange|session)$/)?.[1]
  if(gbpResult){
   history.replaceState(null,'',location.pathname)
   page=4;render()
   if(gbpResult==='connected'&&gbpConfig.configured)syncGBP(true)
-  else notify(gbpResult==='cancelled'?'Connection cancelled.':'Connection failed. Check Business Profile API approval and Google permissions.')
+  else {
+   gbpError=({
+    disabled:'Enable the My Business Account Management API in the OAuth project, then reconnect.',
+    quota:'Google rate limit reached (429). Check the Account Management API quota. If it is zero, request Business Profile API access.',
+    forbidden:'Google denied account listing (403). Check project approval, API access and account restrictions.',
+    permission:'Google did not grant Business Profile access. Reconnect and allow the requested permission.',
+    session:'The sign-in session expired or changed. Start again from GMB Tracker in the same browser.',
+    storage:'The server could not save the connection. Check write access to the private config folder.',
+    refresh:'Google did not return a refresh token. Reconnect and grant offline access.',
+    exchange:'Google authorization exchange failed. Check the OAuth web client and redirect URI.',
+    unavailable:'Could not reach the Google account listing service. Retry later.',
+    cancelled:'Google authorization was cancelled.'
+   })[gbpResult]||'The dashboard could not complete the Google callback. Check the server response.'
+   render()
+  }
   return
  }
  const gaResult=location.hash.match(/^#analytics-(connected|cancelled|failed)$/)?.[1]

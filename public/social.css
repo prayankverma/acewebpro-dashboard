@@ -29,7 +29,14 @@
 .smState[data-tone=green]:before{background:#07964b}
 .smState[data-tone=amber]:before{background:#eb9600}
 .smState[data-tone=red]:before{background:#cc3545}
-.smPages{flex-wrap:wrap;gap:6px}
+.smPages,.smNumbers,.smPages label,.smPages form:not([hidden]){display:flex;align-items:center;gap:6px}
+.smPages{flex-wrap:wrap;gap:12px;font-size:13px}
+.smPages>span{margin-right:auto}
+.smPages form[hidden]{display:none}
+.smPages input,.smPages select{width:auto;padding:6px 7px;font-size:13px}
+.smPages input{width:70px}
+.smNumbers{flex-wrap:wrap}
+@media(max-width:480px){.smNumbers{gap:3px}.smPages .smNumbers button{padding:6px 7px}}
 .smPages button{padding:6px 11px}
 .smPages [aria-current]{background:#061a37;color:white}
 #socialEditor{width:min(420px,94vw);height:auto;max-height:90dvh;margin:auto;border-radius:14px;padding:22px}

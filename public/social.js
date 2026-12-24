@@ -39,14 +39,60 @@ function socialCell(r,n){
  return '<div class="smLink"><a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'" title="'+esc(href)+'">'+esc(socialHandle(d,n,href))+'</a>'+
  '<button aria-label="Copy '+label+'" title="Copy profile link" data-a="socialCopy:'+esc(r.id)+':'+n+'"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3h13v2"/></svg></button></div>'+edit(status)
 }
-function renderSocial(){
+function socialSizeKey(){
+ return 'aceSocialRows:'+(account?.me?.email||'preview')
+}
+function socialSize(){
+ try{
+  const value=localStorage.getItem(socialSizeKey())
+  if(value==='all')return value
+  if(Number.isInteger(+value)&&+value>=1&&+value<=500)return +value
+ }catch{}
+ return 6
+}
+function socialPager(total,size,max,choice){
+ const presets=[5,6,10,20,25,50,100]
+ const custom=choice!=='all'&&!presets.includes(choice)
+ const options=[...presets,'all','custom'].map(v=>'<option value="'+v+'" '+(v===(custom?'custom':choice)?'selected':'')+'>'+(v==='all'?'All':v==='custom'?'Custom':v)+'</option>').join('')
+ const control=(target,label,text)=>'<button type="button" aria-label="'+label+'" data-a="bizPage:'+target+'" '+(target<1||target>max?'disabled':'')+'>'+text+'</button>'
+ const start=Math.max(1,Math.min(num-2,max-4))
+ let numbers=''
+ for(let i=start;i<=Math.min(max,start+4);i++)numbers+='<button type="button" data-a="bizPage:'+i+'" aria-label="Page '+i+'" '+(i===num?'aria-current="page"':'')+'>'+i+'</button>'
+ return '<div class="bottom smPages" role="navigation" aria-label="Social media pagination">'+
+ '<span aria-live="polite">Showing '+(total?(num-1)*size+1:0)+'–'+Math.min(num*size,total)+' of '+total+' businesses</span>'+
+ '<label>Rows per page <select id="smSize">'+options+'</select></label>'+
+ '<form id="smCustom" '+(custom?'':'hidden')+'><input type="number" aria-label="Custom rows per page" min="1" max="500" required value="'+size+'"><button>Apply</button></form>'+
+ '<div class="smNumbers">'+control(num===1?0:1,'First page','«')+control(num-1,'Previous page','‹')+numbers+control(num+1,'Next page','›')+control(num===max?max+1:max,'Last page','»')+'</div>'+
+ '<form id="smJump"><label>Page <input type="number" min="1" max="'+max+'" required value="'+num+'"> of '+max+'</label><button>Go</button></form></div>'
+}
+function bindSocialPager(){
+ const custom=$('#smCustom')
+ function resize(value){
+  try{localStorage.setItem(socialSizeKey(),String(value))}catch{notify('Page size could not be saved in this browser.')}
+  num=1
+  renderSocial(value)
+ }
+ $('#smSize').onchange=e=>{
+  const value=e.target.value
+  if(value==='custom'){custom.hidden=false;custom.querySelector('input').select();return}
+  resize(value==='all'?value:Number(value))
+ }
+ custom.onsubmit=e=>{e.preventDefault();resize(custom.querySelector('input').valueAsNumber)}
+ $('#smJump').onsubmit=e=>{
+  e.preventDefault()
+  num=e.currentTarget.querySelector('input').valueAsNumber
+  render()
+ }
+}
+function renderSocial(choice=socialSize()){
  const selected=filters.network?[filters.network]:nets
  const matches=(d,n)=>(!filters.state||d[n+'_status']===filters.state)&&(!filters.missing||socialMissing(d,n))
  const list=rows.filter(({data:d})=>[d.name,d.website,d.url,...selected.flatMap(n=>[d[n+'_url'],d[n+'_user']])].join(' ').toLowerCase().includes(query)&&
  selected.some(n=>matches(d,n))).map(r=>({r}))
  activeGrid=gridLayout(nets,list)
  const order=activeGrid.columns.map(i=>nets[i-1]).filter(n=>selected.includes(n))
- const max=Math.max(1,Math.ceil(list.length/6))
+ const size=choice==='all'?Math.max(1,list.length):choice
+ const max=Math.max(1,Math.ceil(list.length/size))
  num=Math.min(num,max)
  const totals=[0,0,0,0]
  for(const {r} of list)for(const n of selected){
@@ -69,11 +115,11 @@ function renderSocial(){
   const mark=i?'<i aria-hidden="true" class="smIcon sm'+i+'">'+socialIcon(name)+'</i>':''
   return '<th scope="col" aria-sort="'+(sorted?(activeGrid.sort.dir===1?'ascending':'descending'):'none')+'">'+btn(mark+name+'<span>'+(sorted?(activeGrid.sort.dir===1?'↑':'↓'):'↕')+'</span>','gridSort:'+i,'gridSort')+'</th>'
  }).join('')
- const body=list.slice((num-1)*6,num*6).map(({r})=>'<tr><td><button class="smCompany" title="'+esc(r.data.name)+'" aria-label="View '+esc(r.data.name)+' profiles" data-a="view:'+esc(r.id)+':2">'+businessLogo(r)+'</button></td>'+
+ const body=list.slice((num-1)*size,num*size).map(({r})=>'<tr><td><button class="smCompany" title="'+esc(r.data.name)+'" aria-label="View '+esc(r.data.name)+' profiles" data-a="view:'+esc(r.id)+':2">'+businessLogo(r)+'</button></td>'+
  order.map(n=>'<td>'+socialCell(r,n)+'</td>').join('')+'</tr>').join('')
  const tableHTML='<div class="scroll gridScroll smGrid"><table><thead><tr>'+header+'</tr></thead><tbody>'+body+'</tbody></table></div>'
- const pages=Array.from({length:max},(_,i)=>i+1).filter(i=>Math.abs(i-num)<=2).map(i=>'<button data-a="bizPage:'+i+'" '+(i===num?'aria-current="page"':'')+'>'+i+'</button>').join('')
- $('#panel').innerHTML=controls+(body?tableHTML+'<div class="row bottom smPages"><span>Showing '+((num-1)*6+1)+'–'+Math.min(num*6,list.length)+' of '+list.length+' businesses</span><button aria-label="Previous page" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+pages+'<button aria-label="Next page" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>':'<div class="empty">No matching businesses</div>')
+ $('#panel').innerHTML=controls+(body?tableHTML:'<div class="empty">No matching businesses</div>')+socialPager(list.length,size,max,choice)
+ bindSocialPager()
 }
 function editSocial(r,n){
  if(!r||!nets.includes(n)||account?.me.role==='viewer')return

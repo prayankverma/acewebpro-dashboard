@@ -24,3 +24,7 @@ device-test.html
 /private/search-console-status.json*
 /private/search-console.lock
 /private/config/google-oauth.json
+
+/private/analytics-status.json*
+/private/analytics.lock
+/private/config/analytics-refresh.secret*

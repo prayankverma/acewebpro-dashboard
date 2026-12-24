@@ -11,5 +11,5 @@
    if(r.ok&&(await r.json()).connected===true)status='connected'
   }catch{}
  }
- location.replace('./#search-console-'+status)
+ location.replace('./#'+(args.get('state')?.startsWith('ga-')?'analytics':'search-console')+'-'+status)
 })()

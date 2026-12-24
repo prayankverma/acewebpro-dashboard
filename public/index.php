@@ -42,6 +42,14 @@ function db(): PDO
 require_once STORAGE . 'portfolio.php';
 require_once __DIR__ . '/accounts.php';
 require_once __DIR__.'/search-console.php';
+require_once __DIR__.'/ga4.php';
+if (PHP_SAPI==='cli' && ($argv[1]??'')==='analytics') {
+    try {
+        $state=gaSync(db(),true);
+        echo json_encode(array_count_values(array_column($state['results'],'status'))).PHP_EOL;
+        exit($state['partial']||in_array('Report failed',array_column($state['results'],'status'),true)?1:0);
+    } catch (Throwable $e) {fwrite(STDERR,"Analytics sync failed.".PHP_EOL);exit(1);}
+}
 if (PHP_SAPI==='cli' && ($argv[1]??'')==='search-console') {
     try {
         $state=scSync(db(),true);
@@ -126,13 +134,19 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
-    if (in_array($op,['scOAuthStart','scOAuthFinish'],true)) {
+    if (in_array($op,['scOAuthStart','gaOAuthStart','scOAuthFinish'],true)) {
         if ($account['me']['role']!=='owner') fail('Only the workspace owner can connect Google.');
         try {
-            if ($op==='scOAuthStart') reply(['url'=>scOAuthStart()]);
+            if ($op!=='scOAuthFinish') reply(['url'=>scOAuthStart($op==='gaOAuthStart')]);
             scOAuthFinish($b);
             reply(['connected'=>true]);
         } catch (Throwable $e) { fail('Google authorization failed. Check the web client and reconnect.'); }
+    }
+    if (in_array($op,['gaSync','gaDue'],true)) {
+        if ($account['me']['role']!=='owner') fail('Only the owner can sync Analytics.');
+        if (!is_readable(gaRefreshPath())) fail('Connect Google Analytics first.');
+        try {reply(['analytics'=>gaSync($p,$op==='gaSync')]);}
+        catch (Throwable $e) {fail('Analytics sync failed. Check Google Analytics Admin API access and reconnect.');}
     }
     if (in_array($op,['scSync','scDue'],true)) {
         if ($account['me']['role']!=='owner') fail('Only the owner can sync.');
@@ -166,6 +180,8 @@ try {
         $p->beginTransaction();
         $get = $p->prepare('SELECT * FROM ace_business WHERE id=?' . ($mysql ? ' FOR UPDATE' : ''));
         $log = $op === 'save' ? $p->prepare('INSERT INTO ace_log(business,fieldname,before_value,after_value,stamp,changed_by) VALUES(?,?,?,?,?,?)') : null;
+        $managedFields=['gsc', 'scDate', 'scClicks', 'scViews', 'scPosition', 'scMap', 'scNotes'];
+        if (is_readable(gaRefreshPath()) && is_readable(gaCachePath())) $managedFields[]='ga';
         foreach ($rows as $r) {
             $id = $r['id'];
             if (!preg_match('/^[a-f0-9-]{36}$/D', $id))
@@ -183,8 +199,8 @@ try {
             if (!is_array($d) || count($d) > 150 || trim($d['name'] ?? '') === '')
                 fail('Business name required.');
             $prev = json_decode($old['data'] ?? '{}', true);
-            // Only scStore may write the Google snapshot, including during workbook imports.
-            foreach (['gsc', 'scDate', 'scClicks', 'scViews', 'scPosition', 'scMap', 'scNotes'] as $key) {
+            // Preserve the stored Google fields, including during workbook imports.
+            foreach ($managedFields as $key) {
                 unset($d[$key]);
                 if (array_key_exists($key, $prev)) {
                     $d[$key] = $prev[$key];
@@ -238,7 +254,7 @@ try {
         if (isset($rows[$l['business']]))
             $rows[$l['business']]['log'][] = [$l['fieldname'], $l['before_value'], $l['after_value'], (int) $l['stamp'], $l['changed_by'] ?? null];
     }
-    reply(['searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
+    reply(['analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
 } catch (PortfolioError $e) {
     fail($e->getMessage());
 } catch (Throwable $e) {

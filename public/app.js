@@ -1,10 +1,11 @@
 'use strict';
+function apiManaged(k){return scManaged.has(k)||(k==='ga'&&gaStatus.configured&&gaStatus.checked)}
 const scManaged=new Set(['gsc','scDate','scClicks','scViews','scPosition','scMap','scNotes'])
 function networkGroup(n){
  return [n,['url:Profile URL','user:Username','email:Registered email','phone:Registered phone','status:Account status','Date:Last updated','notes:Remarks'].map(x=>n+'_'+x).join('|')]
 }
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),
-pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users','Search Console'],
+pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users','Search Console','Google Analytics'],
 nets=['Facebook','Instagram','LinkedIn','YouTube','X','TikTok'],
 paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 21V4h12v17M15 9h6v12H2M7 8h4M7 12h4M7 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2','M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 17h18l-2-5V9a7 7 0 0 0-14 0v3zM10 20q2 3 4 0','M3 6h18M3 12h18M3 18h18M8 4v4M16 10v4M10 16v4','M2 20L12 3l10 17zM12 9v4M12 16v.2','M4 12l5 5L20 6','M12 3v9l5 3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M4 20V12M11 20V4M18 20V8'],
 icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[n]+'"/></svg>',
@@ -64,8 +65,8 @@ async function api(op='list',items=[],password=''){
  if(!res.ok)throw Error('Server error '+res.status);
  let out=await res.json();if(out.error)throw Error(out.error);
  if(op==='logout'){location.reload();return false}
- if(out.login){$('#socialEditor')?.close();scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
- scStatus=out.searchConsole||{};account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
+ if(out.login){gaStatus={};$('#socialEditor')?.close();scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
+ gaStatus=out.analytics||{};scStatus=out.searchConsole||{};account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));applyGAStatus();login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
 }
 async function save(items,op='save'){
  if(busy)return;busy=true;
@@ -95,7 +96,7 @@ function reminders(r){
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
 function pill(r,k){
  let v=r.data[k]
- if(scManaged.has(k))return '<span class="pill '+tone(v)+'">'+esc(v||'—')+'</span>'
+ if(apiManaged(k))return '<span class="pill '+tone(v)+'">'+esc(v||'—')+'</span>'
  return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
 function table(headers,body){
  const unit={User:'users',Domain:'domains',Field:headers[1]==='Original'?'fields':'changes'}[headers[0]]||'records'
@@ -154,7 +155,7 @@ async function hostOperation(op){
 function checkDaily(){
  if(!preview&&portfolio.configured&&portfolio.daily&&Date.now()-(portfolio.synced||0)>=86400000&&!login.open&&!drawer.open&&!document.hidden)hostOperation('due')
 }
-if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch()},3600000)
+if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch();if(page===12&&!document.hidden)syncGA()},3600000)
 
 const businessPageSize=8
 let businessSort='A to Z'
@@ -190,14 +191,15 @@ function render(){
  document.body.classList.toggle('portfolio',page===1)
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
- $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email','Search performance and sitemap status'][page];
- $('nav').innerHTML=[0,1,2,11,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
+ $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare saved details with the latest listing you entered','Based on saved statuses and dates','Preferences for this device','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access and notification email','Search performance and sitemap status','Website traffic and engagement from GA4'][page];
+ $('nav').innerHTML=[0,1,2,11,12,3,4,7,5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===5?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||page===11||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||page===11||page===12||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
+ if(page===12){renderGA();return}
  if(page===3){renderSocial();return}
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
@@ -229,7 +231,7 @@ function searchCtr(d){
  return d.scClicks && Number(d.scViews)>0 ? 100*Number(d.scClicks)/Number(d.scViews) : null
 }
 function field(k){
- if(scManaged.has(k))return '<div><small>'+esc(labels[k])+'</small><p>'+esc(draft.data[k]||'—')+'</p></div>'
+ if(apiManaged(k))return '<div><small>'+esc(labels[k])+'</small><p>'+esc(draft.data[k]||'—')+'</p></div>'
  let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews'].includes(k)?'number':'text',
  control=options[k]?'<select>'+choices(options[k],draft.data[k],'Not recorded')+'</select>':/notes|pending|internal|hours|areas/i.test(k)?'<textarea rows=3>'+v+'</textarea>':'<input type="'+type+'" value="'+v+'" '+(k==='rating'?'min=0 max=5 step=0.1':['reviews'].includes(k)?'min=0 step=1':'')+'>';
  return '<label>'+esc(labels[k])+(k==='name'?' *':'')+control.replace(/^<(\w+)/,'<$1 data-field="'+k+'"')+'</label>'
@@ -266,7 +268,7 @@ function valid(d){
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
-function go(i){page=i;num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch()}
+function go(i){page=i;num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA()}
 async function copy(v){try{await navigator.clipboard.writeText(v);notify('Copied')}catch{prompt('Copy details',v)}}
 document.onclick=async e=>{
  document.querySelectorAll('.portfolio #panel details[open]').forEach(el=>{if(!el.contains(e.target))el.open=false})
@@ -274,10 +276,15 @@ document.onclick=async e=>{
  let [op,id,k]=act.split(':'),r=rows.find(x=>x.id===id);
  switch(op){
  case 'scReview':scFilter=id;render();break;
+ case 'gaReset':gaPick.filter='all';gaPick.company='';$('#search').value=query='';render();break;
+ case 'gaFilter':gaPick.filter=id;gaPick.company='';render();break;
+ case 'gaCompany':gaPick.company=id;gaPick.filter='all';render();break;
+ case 'gaSync':await syncGA(true);break;
+ case 'gaConnect':
  case 'scConnect':
   if(!isOwner()||preview||scBusy)break;
   try{
-   const {url}=await accountRequest('scOAuthStart')
+   const {url}=await accountRequest(op==='gaConnect'?'gaOAuthStart':'scOAuthStart')
    if(new URL(url).origin!=='https://accounts.google.com')throw Error('Invalid Google address.')
    location.assign(url)
   }catch(e){notify(e.message)}
@@ -325,8 +332,9 @@ drawer.oninput=e=>{let k=e.target.dataset.field;if(k){draft.data[k]=e.target.val
 document.onchange=e=>{
  let {id,key,filter,pref:p}=e.target.dataset,v=e.target.value;
  if(e.target.dataset.social){filters[e.target.dataset.social]=e.target.type==='checkbox'?e.target.checked:v;num=1;render();return}
+ if(e.target.dataset.ga){gaPick[e.target.dataset.ga]=v;if(e.target.dataset.ga==='company')gaPick.filter='all';render();return}
  if(e.target.dataset.sc){scPick[e.target.dataset.sc]=v;render();return}
- if(id&&!scManaged.has(key)){let r=structuredClone(rows.find(x=>x.id===id));r.data[key]=v;if(key.endsWith('_status'))r.data[key.split('_')[0]+'_Date']=today();if(['ga','site','ssl'].includes(key))r.data.webDate=today();render();save([r])}
+ if(id&&!apiManaged(key)){let r=structuredClone(rows.find(x=>x.id===id));r.data[key]=v;if(key.endsWith('_status'))r.data[key.split('_')[0]+'_Date']=today();if(['ga','site','ssl'].includes(key))r.data.webDate=today();render();save([r])}
  if(e.target.hasAttribute('data-business-sort')){businessSort=v||'custom';num=1;render();return}
  if(filter){filters[filter]=v;num=1;render();if(page!==1)$('#filters').style.display='grid'}
  if(p){pref[p]=+v;localStorage.setItem('acePref',JSON.stringify(pref))}
@@ -339,6 +347,14 @@ $('#add').onclick=()=>{if(page===7)return domainForm();draft=newRow();tab=0;show
 login.oncancel=e=>e.preventDefault();
 if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{
  if(!ok)return
+ const gaResult=location.hash.match(/^#analytics-(connected|cancelled|failed)$/)?.[1]
+ if(gaResult){
+  history.replaceState(null,'',location.pathname)
+  page=12;render()
+  if(gaResult==='connected'&&gaStatus.configured)syncGA(true)
+  else notify(gaResult==='cancelled'?'Analytics connection cancelled.':'Analytics connection failed. Check API access and retry.')
+  return
+ }
  const result=location.hash.match(/^#search-console-(connected|cancelled|failed)$/)?.[1]
  if(!result)return render()
  history.replaceState(null,'',location.pathname)

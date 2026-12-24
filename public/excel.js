@@ -40,5 +40,5 @@ async function importBook(file){
  return lines.map(([id,rev,...values])=>{
  let r=id?structuredClone(rows.find(x=>x.id===id)):newRow();
  if(!r||seen.has(r.id)||Number(rev||0)!==r.rev)throw Error('Unknown, repeated or outdated ID. Export again.');
- seen.add(r.id);Object.keys(labels).slice(0,incoming.length===legacy.length?prior.length-2:incoming.length-2).forEach((k,i)=>{if(scManaged.has(k))return;let v=values[i]||'';if(k.endsWith('Date')&&/^\d+$/.test(v))v=new Date((Number(v)-25569)*day).toISOString().slice(0,10);r.data[k]=v});valid(r.data);return r})
+ seen.add(r.id);Object.keys(labels).slice(0,incoming.length===legacy.length?prior.length-2:incoming.length-2).forEach((k,i)=>{if(apiManaged(k))return;let v=values[i]||'';if(k.endsWith('Date')&&/^\d+$/.test(v))v=new Date((Number(v)-25569)*day).toISOString().slice(0,10);r.data[k]=v});valid(r.data);return r})
 }

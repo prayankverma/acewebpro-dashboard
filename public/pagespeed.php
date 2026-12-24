@@ -16,6 +16,12 @@ function psiOrigin(array $data): string {
 function psiKey(): string {
     return trim(getenv('ACE_PAGESPEED_KEY')?:(string)@file_get_contents(scDirectory().'config/pagespeed.secret'));
 }
+function psiPauseFile(): string {
+    return scDirectory().'pagespeed/pause-'.hash('sha256',psiKey()).'.txt';
+}
+function psiPausedUntil(): int {
+    return (int)@file_get_contents(psiPauseFile());
+}
 function psiCache(string $origin): string {
     return scDirectory().'pagespeed/'.hash('sha256',$origin).'.json';
 }
@@ -31,7 +37,7 @@ function psiState(array $rows): array {
         $origin=psiOrigin($r['data']);
         $items[$r['id']]=['origin'=>$origin]+psiRead($origin);
     }
-    return ['keyed'=>psiKey()!=='','items'=>$items];
+    return ['pausedUntil'=>psiPausedUntil(),'keyed'=>psiKey()!=='','items'=>$items];
 }
 function psiMeasure(string $origin,array $previous): array {
     $multi=curl_multi_init();
@@ -73,11 +79,15 @@ function psiMeasure(string $origin,array $previous): array {
             $report[$device]=$audit;
         } else {
             $reason=match ($code) {
-                429=>'Google quota reached',403,401=>'Check PageSpeed API access',
+                429=>$key===''?'Google quota reached without a PageSpeed key':'PageSpeed API quota reached',403,401=>'Check PageSpeed API access',
                 400=>'Check API key or URL',0=>'Connection or timeout error',default=>'PageSpeed test failed'
             };
+            if ($code===429) {
+                $report['pausedUntil']=$now+900;
+                file_put_contents(psiPauseFile(),(string)$report['pausedUntil'],LOCK_EX);
+            }
             $report[$device]=['error'=>$reason]+($previous[$device]??[]);
-            $report['next']=$now+3600;
+            $report['next']=$report['pausedUntil']??($now+3600);
         }
         curl_multi_remove_handle($multi,$ch);
     }
@@ -94,6 +104,8 @@ function psiCheck(string $origin,bool $force=false): array {
     try {
         $current=psiRead($origin);
         if (($current['attempted']??0)+60>time()||(!$force&&($current['next']??0)>time())) return $current;
+        $until=psiPausedUntil();
+        if ($until>time()) return ['pausedUntil'=>$until]+$current;
         $report=psiMeasure($origin,$current);
         $json=json_encode($report,JSON_THROW_ON_ERROR);
         if (file_put_contents($file.'.tmp',$json)!==strlen($json)||!rename($file.'.tmp',$file)) throw new RuntimeException('Storage unavailable');

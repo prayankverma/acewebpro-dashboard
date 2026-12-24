@@ -57,8 +57,13 @@ function speedList(){
  return (list.slice((num-1)*size,num*size).map(speedBusiness).join('')||'<div class="empty">No matching businesses</div>')+
  tablePager(list.length,size,max,choice,'main',num,'businesses')
 }
+function speedPause(){
+ if(!(speedState.pausedUntil>Date.now()/1000))return ''
+ const until=new Date(speedState.pausedUntil*1000).toLocaleTimeString()
+ return 'Google rate limit reached. Retry after '+until+'. '+(speedState.keyed?'Check the project quota if this continues.':'No PageSpeed API key configured on the server.')
+}
 function speedProgress(){
- return esc(speedCurrent?'Testing '+speedCurrent:speedMessage||'Latest available scores · Daily checks')
+ return esc(speedCurrent?'Testing '+speedCurrent:speedPause()||speedMessage||'Latest available scores · Daily checks')
 }
 function renderSpeed(){
  const select=(key,label,options)=>'<select aria-label="'+label+'" data-psi="'+key+'">'+Object.entries(options).map(([v,text])=>'<option value="'+v+'" '+(speedPick[key]===v?'selected':'')+'>'+text+'</option>').join('')+'</select>'
@@ -96,6 +101,7 @@ document.addEventListener('change',e=>{
 async function runSpeed(id){
  if(page!==13||speedBusy||!speedCanRun()||document.hidden)return
  const now=Date.now()/1000
+ if(speedPause()){if(id)notify(speedPause());return}
  const pending=new Map()
  for(const r of rows){
   const item=speedItem(r)
@@ -108,20 +114,23 @@ async function runSpeed(id){
  try{
   for(const [origin,business] of pending){
    if(page!==13||!speedCanRun()||document.hidden)break
-   speedCurrent=origin;updateSpeed()
+   speedCurrent=origin;updateSpeed(origin)
    const {report}=await accountRequest('pageSpeed',{id:business,force:!!id})
    if(report.origin!==origin)continue
    if(report.running)report.next=Date.now()/1000+60
    for(const [key,item] of Object.entries(speedState.items||{})){
     if(item.origin===origin)speedState.items[key]=report
    }
+   speedCurrent=''
+   speedState.pausedUntil=report.pausedUntil||0
    updateSpeed(origin)
+   if(speedPause())break
    if([report.mobile,report.desktop].some(v=>/quota|API access/i.test(v?.error||''))){
     speedMessage='Google paused testing. Check the PageSpeed Insights API key and quota.'
     break
    }
   }
  }catch(e){speedMessage=e.message}
- finally{speedBusy=false;speedCurrent='';updateSpeed()}
+ finally{const last=speedCurrent;speedBusy=false;speedCurrent='';updateSpeed(last)}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page===13)runSpeed()})

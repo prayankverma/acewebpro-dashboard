@@ -53,6 +53,7 @@ if (PHP_SAPI==='cli' && ($argv[1]??'')==='pagespeed') {
         if ($origin) $sites[$origin]=true;
     }
     foreach ($sites as $origin=>$_) {
+        if (psiPausedUntil()>time()) {echo "PageSpeed rate limited. Remaining checks paused.".PHP_EOL;exit(1);}
         try {
             $report=psiCheck($origin);
             if (isset($report['mobile']['error'])||isset($report['desktop']['error'])) $failed++;

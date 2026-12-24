@@ -14,7 +14,6 @@ function speedRing(value,label){
 const speedViews=new Map()
 const speedView=r=>speedViews.get(r.id)||'mobile'
 const speedAudit=r=>speedItem(r)[speedView(r)]||{}
-let showAllFixes=false
 function speedSummary(){
  const issues=[]
  for(const r of rows){
@@ -22,22 +21,23 @@ function speedSummary(){
   if(!item.origin)continue
   for(const device of speedDevices){
    const audit=item[device]
-   if(Number.isInteger(audit?.score)&&audit.score<90)issues.push({r,device,audit,origin:item.origin})
+   if(Number.isInteger(audit?.score)&&audit.score<80)issues.push({r,device,audit,origin:item.origin})
   }
  }
  if(!issues.length)return ''
  issues.sort((a,b)=>a.audit.score-b.audit.score)
- const visible=showAllFixes?issues:issues.slice(0,3)
- return '<section class="psiFixes"><div class="psiFixTitle"><strong>Recommended fixes</strong><span>Performance below 90 &middot; Lowest scores first</span>'+
- (issues.length>3?'<button type="button" data-fixes aria-expanded="'+showAllFixes+'">'+(showAllFixes?'Show fewer':'View all ('+issues.length+')')+'</button>':'')+'</div>'+
- visible.map(({r,device,audit,origin})=>{
+ return '<section class="psiFixes"><div class="psiFixTitle"><strong>Recommended fixes ('+issues.length+')</strong><span>Performance below 80 &middot; Lowest scores first</span></div>'+
+ '<div class="psiFixScroll" tabindex="0" role="region" aria-label="Recommended fixes"><table aria-label="Performance scores below 80"><thead><tr>'+
+ '<th scope="col">Company</th><th scope="col">Device</th><th scope="col" aria-sort="ascending">Score</th><th scope="col">Recommendation</th><th scope="col">Report</th></tr></thead><tbody>'+
+ issues.map(({r,device,audit,origin})=>{
   const suggestions=audit.recommendations
   const tip=audit.error?'Last test failed. Retest to update this score.':suggestions?.length?suggestions[0]:
    suggestions?'Open the report to review performance diagnostics.':'Retest to get recommendations for this site.'
   const more=!audit.error&&suggestions?.length>1?'<details><summary>More fixes ('+(suggestions.length-1)+')</summary>'+suggestions.slice(1).map(t=>'<div>'+esc(t)+'</div>').join('')+'</details>':''
-  return '<div class="psiFix"><b data-band="'+speedBand(audit.score)+'">'+audit.score+'</b><div><strong>'+esc(r.data.name)+'</strong><small>'+(device==='mobile'?'Mobile':'Desktop')+(audit.error?' &middot; Last saved':'')+'</small></div>'+
-   '<div class="psiAdvice">'+esc(tip)+more+'</div><a target="_blank" rel="noopener noreferrer" href="https://pagespeed.web.dev/analysis?url='+encodeURIComponent(origin)+'&amp;form_factor='+device+'">Full report &#8599;</a></div>'
- }).join('')+'</section>'
+  return '<tr><td><strong>'+esc(r.data.name)+'</strong></td><td>'+(device==='mobile'?'Mobile':'Desktop')+'</td>'+
+   '<td><b data-band="'+speedBand(audit.score)+'">'+audit.score+'</b>'+(audit.error?'<small>Last saved</small>':'')+'</td>'+
+   '<td class="psiAdvice">'+esc(tip)+more+'</td><td><a target="_blank" rel="noopener noreferrer" href="https://pagespeed.web.dev/analysis?url='+encodeURIComponent(origin)+'&amp;form_factor='+device+'">Full report &#8599;</a></td></tr>'
+ }).join('')+'</tbody></table></div></section>'
 }
 function speedBusiness(r){
  const item=speedItem(r),device=speedView(r),audit=speedAudit(r),name=esc(r.data.name),testing=item.origin&&speedCurrent===item.origin
@@ -101,11 +101,7 @@ function updateSpeed(){
  $('#psiList').innerHTML=speedList()
 }
 document.addEventListener('click',e=>{
- if(e.target.closest('[data-fixes]')){
-  showAllFixes=!showAllFixes
-  $('#psiSummary').innerHTML=speedSummary()
-  return
- }
+
  const button=e.target.closest('.psiSwitch [data-device]')
  if(!button)return
  const id=button.closest('.psiBusiness').dataset.business

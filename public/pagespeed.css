@@ -54,22 +54,21 @@
  .psiToolbar input{flex-basis:100%}.psiToolbar select{flex:1}
 }
 
-.psiFixes{padding:0 16px;max-height:360px;overflow:auto}
-.psiFixTitle,.psiFix{display:flex;align-items:center;gap:12px;padding:11px 0}
-.psiFixTitle{flex-wrap:wrap;position:sticky;top:0;background:white}
+.psiFixes{overflow:hidden}
+.psiFixTitle{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:13px 16px}
 .psiFixTitle strong{font-size:15px}
-.psiFixTitle span,.psiFix small{color:#526781;font-size:12px}
-.psiFixTitle button{margin-left:auto;padding:5px 10px}
-.psiFix{display:grid;grid-template-columns:38px minmax(120px,22%) 1fr auto;border-top:1px solid var(--edge);line-height:1.45;overflow-wrap:anywhere}
-.psiFix>b{background:var(--tint);color:var(--ink);border-radius:8px;text-align:center;padding:6px 0;font-size:15px}
-.psiFix small{display:block}
-.psiFix a,.psiAdvice summary{color:#1855a5;cursor:pointer;font-size:12px;font-weight:600}
-.psiAdvice{color:#344960}
+.psiFixTitle span,.psiFixes small{color:#526781;font-size:12px}
+.psiFixScroll{max-height:310px;overflow:auto}
+.psiFixes table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;table-layout:auto}
+.psiFixes th,.psiFixes td{padding:10px 14px;line-height:1.45;font-size:13px;text-align:left;white-space:normal;vertical-align:middle}
+.psiFixes th{position:sticky;top:0;background:#061a37;color:white;z-index:1}
+.psiFixes td{border-bottom:1px solid var(--edge);background:white}
+.psiFixes tr:nth-child(even) td{background:#f7f9fc}
+.psiFixes td:first-child{width:21%;overflow-wrap:anywhere}
+.psiFixes td:last-child{white-space:nowrap}
+.psiFixes td b{display:inline-block;background:var(--tint);color:var(--ink);border-radius:7px;padding:4px 10px}
+.psiFixes small{display:block}
+.psiFixes a,.psiAdvice summary{color:#1855a5;cursor:pointer;font-size:12px;font-weight:600}
+.psiAdvice{width:46%;color:#344960}
 .psiAdvice details{padding-top:3px}
 .psiAdvice details div{margin-top:5px}
-@container (max-width:650px){
- .psiFix{grid-template-columns:38px 1fr auto}
- .psiAdvice{grid-column:1/-1;grid-row:2}
- .psiFixTitle span{display:none}
- .psiFixTitle{gap:5px}
-}

@@ -28,16 +28,17 @@ async function importBook(file){
  return values}).filter(x=>x.some(Boolean));
  const incoming=lines.shift(),expected=columns()
  // Ignore retired columns when importing an earlier workbook.
+ const beforeTikTok=expected.slice(0,expected.indexOf('TikTok / Profile URL'))
  const prior=expected.slice(0,expected.indexOf('Search performance / Report date'))
  const legacy=[...prior]
  const offset=expected.indexOf('Original business details / Business notes')+1
  legacy.splice(offset,0,...['Next task','Task due date','Task status'].map(x=>'Original business details / '+x))
  if(JSON.stringify(incoming)===JSON.stringify(legacy))lines.forEach(row=>row.splice(offset,3))
- else if(JSON.stringify(incoming)!==JSON.stringify(prior)&&JSON.stringify(incoming)!==JSON.stringify(expected))throw Error('Use the exported template with its original headers.');
+ else if(JSON.stringify(incoming)!==JSON.stringify(beforeTikTok)&&JSON.stringify(incoming)!==JSON.stringify(prior)&&JSON.stringify(incoming)!==JSON.stringify(expected))throw Error('Use the exported template with its original headers.');
  if(!lines.length||lines.length>500)throw Error('Import 1–500 rows at a time.');
  let seen=new Set();
  return lines.map(([id,rev,...values])=>{
  let r=id?structuredClone(rows.find(x=>x.id===id)):newRow();
  if(!r||seen.has(r.id)||Number(rev||0)!==r.rev)throw Error('Unknown, repeated or outdated ID. Export again.');
- seen.add(r.id);Object.keys(labels).slice(0,incoming.length===expected.length?undefined:prior.length-2).forEach((k,i)=>{let v=values[i]||'';if(k.endsWith('Date')&&/^\d+$/.test(v))v=new Date((Number(v)-25569)*day).toISOString().slice(0,10);r.data[k]=v});valid(r.data);return r})
+ seen.add(r.id);Object.keys(labels).slice(0,incoming.length===legacy.length?prior.length-2:incoming.length-2).forEach((k,i)=>{let v=values[i]||'';if(k.endsWith('Date')&&/^\d+$/.test(v))v=new Date((Number(v)-25569)*day).toISOString().slice(0,10);r.data[k]=v});valid(r.data);return r})
 }

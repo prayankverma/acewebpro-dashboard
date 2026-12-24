@@ -1,0 +1,52 @@
+.smMetric{display:flex;align-items:center;gap:16px;padding:17px 20px;background:white;border:1px solid #dce5f1;border-radius:12px;box-shadow:0 3px 9px #21365706;color:#061a37}
+.smMetric svg{width:31px;height:31px;color:#1656d9}
+.smMetric:nth-child(2) svg{color:#07964b}
+.smMetric:nth-child(3) svg{color:#d88500}
+.smMetric:nth-child(4) svg{color:#65748b}
+.smMetric b{display:block;font-size:26px;line-height:1.2}
+.smTools{display:flex;align-items:center;gap:10px;padding:16px;flex-wrap:wrap}
+.smTools label{display:flex;align-items:center;gap:6px;font-weight:500}
+.smTools span{flex:1}
+.smTools select{min-width:145px;width:auto}
+.smGrid .gridSort{justify-content:flex-start;font-size:14px}
+.smGrid .gridSort span{margin-left:auto}
+.smGrid .smIcon{width:22px;height:22px;border-radius:5px;background:white;font:bold 16px Arial;color:#1666de;letter-spacing:0}
+.smGrid .sm2{color:#d52f83;font-size:21px}
+.smGrid .sm3{color:#0064ac}
+.smGrid .sm4{color:#e00008;font-size:13px}
+.smGrid .sm5,.smGrid .sm6{color:#10151d}
+.smGrid .sm6{text-shadow:1px 1px #fe2858,-1px -1px #00d5ce}
+#panel .smGrid td{height:74px;border-right:1px solid #e5ebf3}
+.smGrid td:not(:first-child){min-width:150px}
+.smGrid .smCompany,.smGrid .smEdit,.smLink button{border:0;padding:0;background:transparent;color:#1254cc}
+.smGrid .smCompany img.companyMark{display:block;width:120px;height:40px;object-fit:contain;border:0;margin:0;background:transparent}
+.smLink{display:flex;align-items:center}
+.smLink a{max-width:clamp(96px,8vw,170px);overflow:hidden;text-overflow:ellipsis;font-weight:650;color:#061a37;text-decoration:none}
+.smLink button{display:grid;place-items:center;width:29px;height:28px}
+.smGrid .smEdit{display:block;font-weight:600;min-height:24px}
+.smState{display:flex;align-items:center;gap:6px;color:#243554;font-weight:400}
+.smState:before{content:'';width:9px;height:9px;border-radius:50%;background:#94a3b8}
+.smState[data-tone=green]:before{background:#07964b}
+.smState[data-tone=amber]:before{background:#eb9600}
+.smState[data-tone=red]:before{background:#cc3545}
+.smPages{flex-wrap:wrap;gap:6px}
+.smPages button{padding:6px 11px}
+.smPages [aria-current]{background:#061a37;color:white}
+#socialEditor{width:min(420px,94vw);height:auto;max-height:90dvh;margin:auto;border-radius:14px;padding:22px}
+#socialEditor form,#socialEditor label{display:grid;gap:8px}
+#socialEditor form{gap:14px}
+#socialEditor h2,#socialEditor p{margin:0}
+#socialEditor input,#socialEditor select{width:100%}
+#socialEditor [role=alert]{color:#b12639}
+#socialEditor [role=alert]:empty{display:none}
+#socialEditor .row{flex-wrap:wrap}
+@media(max-width:900px){
+ #cards:has(.smMetric){grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .smMetric{padding:12px;gap:9px;font-size:13px}
+ .smMetric svg{width:22px}
+ .smMetric b{font-size:21px}
+ .smTools{padding:12px;gap:8px}
+ .smTools select{min-width:0;flex:1 1 120px}
+ .smPages span{flex-basis:100%}
+ .smGrid .smCompany img.companyMark{width:88px}
+}

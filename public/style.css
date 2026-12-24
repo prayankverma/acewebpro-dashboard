@@ -938,7 +938,8 @@ button.card:hover {
     font-size: 14px
 }
 
-em {
+.keys em,
+.key em {
     width: 9px;
     height: 9px;
     border-radius: 3px;

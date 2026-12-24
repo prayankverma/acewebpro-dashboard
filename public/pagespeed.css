@@ -25,7 +25,8 @@
 .psiBrand{padding:12px 0;border-bottom:1px solid var(--edge)}
 .psiBrand img.companyMark{width:min(17cqw,100px);height:38px;object-fit:contain}
 .psiName{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}
-.psiName strong{font-size:14px}
+.psiPage p.psiCompany{display:block;margin:0;padding:0;font-weight:700;font-size:13px;line-height:1.4;color:#061a37;letter-spacing:normal;overflow-wrap:anywhere}
+.psiPage .psiFixTitle strong,.psiPage .psiToolbar strong{display:block;height:auto;margin:0;line-height:1.35;letter-spacing:normal}
 .psiPage a{color:#203c61;text-decoration:none}
 .psiSwitch{gap:0;border:1px solid #c6d3e5;border-radius:8px}
 .psiSwitch button{border:none;padding:8px 10px;font-size:12px;font-weight:600;gap:5px}
@@ -62,10 +63,12 @@
 .psiFixes table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;table-layout:auto}
 .psiFixes th,.psiFixes td{padding:10px 14px;line-height:1.45;font-size:13px;text-align:left;white-space:normal;vertical-align:middle}
 .psiFixes th{position:sticky;top:0;background:#061a37;color:white;z-index:1}
-.psiFixes td{border-bottom:1px solid var(--edge);background:white}
+.psiFixes th:nth-child(3),.psiFixes td:nth-child(3){text-align:center;width:74px}
+.psiFixes td{padding-block:8px;border-bottom:1px solid var(--edge);background:white}
 .psiFixes tr:nth-child(even) td{background:#f7f9fc}
 .psiFixes td:first-child{width:21%;overflow-wrap:anywhere}
-.psiFixes td:last-child{white-space:nowrap}
+.psiFixes th:last-child,.psiFixes td:last-child{white-space:nowrap;text-align:right}
+.psiFixes td:nth-child(2){white-space:nowrap;color:#435770}
 .psiFixes td b{display:inline-block;background:var(--tint);color:var(--ink);border-radius:7px;padding:4px 10px}
 .psiFixes small{display:block}
 .psiFixes a,.psiAdvice summary{color:#1855a5;cursor:pointer;font-size:12px;font-weight:600}

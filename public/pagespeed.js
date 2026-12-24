@@ -34,7 +34,7 @@ function speedSummary(){
   const tip=audit.error?'Last test failed. Retest to update this score.':suggestions?.length?suggestions[0]:
    suggestions?'Open the report to review performance diagnostics.':'Retest to get recommendations for this site.'
   const more=!audit.error&&suggestions?.length>1?'<details><summary>More fixes ('+(suggestions.length-1)+')</summary>'+suggestions.slice(1).map(t=>'<div>'+esc(t)+'</div>').join('')+'</details>':''
-  return '<tr><td><strong>'+esc(r.data.name)+'</strong></td><td>'+(device==='mobile'?'Mobile':'Desktop')+'</td>'+
+  return '<tr><td><p class="psiCompany">'+esc(r.data.name)+'</p></td><td>'+(device==='mobile'?'Mobile':'Desktop')+'</td>'+
    '<td><b data-band="'+speedBand(audit.score)+'">'+audit.score+'</b>'+(audit.error?'<small>Last saved</small>':'')+'</td>'+
    '<td class="psiAdvice">'+esc(tip)+more+'</td><td><a target="_blank" rel="noopener noreferrer" href="https://pagespeed.web.dev/analysis?url='+encodeURIComponent(origin)+'&amp;form_factor='+device+'">Full report &#8599;</a></td></tr>'
  }).join('')+'</tbody></table></div></section>'
@@ -46,7 +46,7 @@ function speedBusiness(r){
  const change=Number.isFinite(delta)?'<span class="psiDelta" data-band="'+(delta>0?'good':delta<0?'poor':'none')+'">'+(delta>0?'+':'')+delta+' since last test</span>':''
  const caption=audit.checked?(audit.error?'Last success ':'Tested ')+date(audit.checked*1000):!item.origin?'No public website':testing?'Testing…':audit.error?'Unavailable':'Not tested'
  const toggle=speedDevices.map(d=>'<button type="button" data-device="'+d+'" aria-pressed="'+(device===d)+'"><svg aria-hidden="true" viewBox="0 0 20 20">'+(d==='mobile'?'<rect x="5" y="1" width="10" height="18" rx="2"/><path d="M9 16h2"/>':'<rect x="1" y="3" width="18" height="12" rx="2"/><path d="M10 15v3M6 18h8"/>')+'</svg>'+(d==='mobile'?'Mobile':'Desktop')+'</button>').join('')
- return '<section class="psiBusiness" data-business="'+esc(r.id)+'"><div class="psiBrand">'+businessLogo(r)+'<div class="psiName"><strong>'+name+'</strong>'+
+ return '<section class="psiBusiness" data-business="'+esc(r.id)+'"><div class="psiBrand">'+businessLogo(r)+'<div class="psiName"><p class="psiCompany">'+name+'</p>'+
  (item.origin?'<a href="'+esc(item.origin)+'" target="_blank" rel="noopener noreferrer">'+esc(new URL(item.origin).hostname)+'</a>':'Add a URL in Website Tracker')+'</div>'+
  '<div class="psiSwitch" role="group" aria-label="'+name+' device">'+toggle+'</div></div>'+
  '<div class="psiBody"><div class="psiShot '+device+'">'+shot+'</div><div class="psiScores">'+speedRing(audit.score,'Performance')+speedRing(audit.accessibility,'Accessibility')+speedRing(audit['best-practices'],'Best Practices')+speedRing(audit.seo,'SEO')+'</div></div>'+

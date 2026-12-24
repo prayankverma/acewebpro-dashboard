@@ -1,0 +1,9 @@
+.gbpDash .scTitle,.gbpDash .scTitle>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gbpCounts,.gbpCompare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
+.gbpCounts button{width:100%}
+.gbpAddress{white-space:normal;width:190px;overflow-wrap:anywhere}
+#gbpLive{background:#f4f7fc;border:1px solid #dce5f1;padding:16px;border-radius:12px;overflow-wrap:anywhere}
+#gbpLive p{margin:8px 0}
+.gbpCompare section{background:white;padding:12px;border:1px solid #dce5f1;border-radius:9px}
+.gbpCompare input{width:100%;margin:6px 0}
+.gbpBadge{display:inline-block;color:#234a82;font-weight:600;font-size:12px}

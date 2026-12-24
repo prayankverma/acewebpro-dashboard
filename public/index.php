@@ -43,6 +43,7 @@ require_once STORAGE . 'portfolio.php';
 require_once __DIR__ . '/accounts.php';
 require_once __DIR__.'/search-console.php';
 require_once __DIR__.'/ga4.php';
+require_once __DIR__.'/gbp.php';
 if (PHP_SAPI==='cli' && ($argv[1]??'')==='analytics') {
     try {
         $state=gaSync(db(),true);
@@ -134,13 +135,22 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
-    if (in_array($op,['scOAuthStart','gaOAuthStart','scOAuthFinish'],true)) {
+    if (in_array($op,['scOAuthStart','gaOAuthStart','gbpOAuthStart','scOAuthFinish'],true)) {
         if ($account['me']['role']!=='owner') fail('Only the workspace owner can connect Google.');
         try {
-            if ($op!=='scOAuthFinish') reply(['url'=>scOAuthStart($op==='gaOAuthStart')]);
+            if ($op!=='scOAuthFinish') reply(['url'=>scOAuthStart($op==='gaOAuthStart',$op==='gbpOAuthStart')]);
             scOAuthFinish($b);
+            unset($_SESSION['gbpRead']);
             reply(['connected'=>true]);
         } catch (Throwable $e) { fail('Google authorization failed. Check the web client and reconnect.'); }
+    }
+    if ($op==='gbpRead') {
+        if (!is_readable(gbpPath())) fail('Connect Google Business Profile first.');
+        if (time()-($_SESSION['gbpRead']??0)<30) fail('Wait 30 seconds before refreshing again.');
+        $_SESSION['gbpRead']=time();
+        session_write_close();
+        try {reply(['report'=>gbpSync($p)]);}
+        catch (Throwable $e) {fail('Could not load Business Profiles. Check API approval, permissions and the Google connection.');}
     }
     if (in_array($op,['gaSync','gaDue'],true)) {
         if ($account['me']['role']!=='owner') fail('Only the owner can sync Analytics.');
@@ -254,7 +264,7 @@ try {
         if (isset($rows[$l['business']]))
             $rows[$l['business']]['log'][] = [$l['fieldname'], $l['before_value'], $l['after_value'], (int) $l['stamp'], $l['changed_by'] ?? null];
     }
-    reply(['analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
+    reply(['gbp'=>gbpConfig(),'analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
 } catch (PortfolioError $e) {
     fail($e->getMessage());
 } catch (Throwable $e) {

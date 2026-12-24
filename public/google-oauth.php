@@ -10,13 +10,13 @@ function scClient(): array {
     if (empty($web['client_id']) || empty($web['client_secret'])) throw new RuntimeException('Missing Google web client.');
     return ['client_id'=>$web['client_id'],'client_secret'=>$web['client_secret']];
 }
-function scOAuthStart(bool $ga=false): string {
+function scOAuthStart(bool $ga=false,bool $gbp=false): string {
     $client=scClient();
-    $state=($ga?'ga-':'').bin2hex(random_bytes(32));
+    $state=($gbp?'gbp-':($ga?'ga-':'')).bin2hex(random_bytes(32));
     $verifier=bin2hex(random_bytes(48));
-    $_SESSION['scOAuth']=['ga'=>$ga,'state'=>$state,'verifier'=>$verifier,'expires'=>time()+600];
+    $_SESSION['scOAuth']=['gbp'=>$gbp,'ga'=>$ga,'state'=>$state,'verifier'=>$verifier,'expires'=>time()+600];
     return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
-        'client_id'=>$client['client_id'],'redirect_uri'=>SC_CALLBACK,'scope'=>($ga?GA_SCOPE:SC_SCOPE),
+        'client_id'=>$client['client_id'],'redirect_uri'=>SC_CALLBACK,'scope'=>($gbp?GBP_SCOPE:($ga?GA_SCOPE:SC_SCOPE)),
         'access_type'=>'offline','prompt'=>'select_account consent','response_type'=>'code',
         'state'=>$state,'code_challenge_method'=>'S256',
         'code_challenge'=>rtrim(strtr(base64_encode(hash('sha256',$verifier,true)),'+/','-_'),'=')
@@ -35,10 +35,11 @@ function scOAuthFinish(array $request): void {
     unset($_SESSION['scOAuth']);
     $tokens=scOAuthExchange(['code'=>$request['code'],'code_verifier'=>$session['verifier'],
         'grant_type'=>'authorization_code','redirect_uri'=>SC_CALLBACK]);
+    $gbp=$session['gbp']??false;
     $ga=$session['ga']??false;
-    if (empty($tokens['refresh_token']) || !in_array($ga?GA_SCOPE:SC_SCOPE,explode(' ',$tokens['scope']??''),true)) throw new RuntimeException('Missing read access.');
-    scRequest($ga?GA_ADMIN.'accountSummaries?pageSize=1':SC_API,$tokens['access_token']);
-    $path=$ga?gaRefreshPath():scRefreshPath();
+    if (empty($tokens['refresh_token']) || !in_array($gbp?GBP_SCOPE:($ga?GA_SCOPE:SC_SCOPE),explode(' ',$tokens['scope']??''),true)) throw new RuntimeException('Missing read access.');
+    scRequest($gbp?GBP_ACCOUNTS.'?pageSize=1':($ga?GA_ADMIN.'accountSummaries?pageSize=1':SC_API),$tokens['access_token']);
+    $path=$gbp?gbpPath():($ga?gaRefreshPath():scRefreshPath());
     if ($ga) {
         $lock=fopen(scDirectory().'analytics.lock','c');
         if (!$lock||!flock($lock,LOCK_EX|LOCK_NB)) throw new RuntimeException('Sync busy.');

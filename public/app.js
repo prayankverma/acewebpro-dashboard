@@ -1,5 +1,5 @@
 'use strict';
-const scManaged=new Set(['gsc','scDate','scClicks','scViews','scPosition','scMap'])
+const scManaged=new Set(['gsc','scDate','scClicks','scViews','scPosition','scMap','scNotes'])
 function networkGroup(n){
  return [n,['url:Profile URL','user:Username','email:Registered email','phone:Registered phone','status:Account status','Date:Last updated','notes:Remarks'].map(x=>n+'_'+x).join('|')]
 }
@@ -196,7 +196,7 @@ function render(){
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||page===11||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  if(page===3){renderSocial();return}
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
@@ -242,12 +242,19 @@ function compare(){
 function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+(domainLabel(k))),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
 function show(){
  let d=draft.data,group=i=>'<h3>'+groups[i][0]+'</h3><div class=fields>'+Object.keys(groups[i][1]).map(field).join('')+'</div>';
+ if(tab===5){
+  const report='<a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Open Google Search Console ↗</a><p>Google Search Console updates these values during sync.</p><div class=fields>'+field('gsc')+'<div><small>CTR</small><p>'+(searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%')+'</p></div></div>'+group(10)
+  const back=page===11?'':btn('Back to business','tab:0')
+  drawer.innerHTML='<header>'+businessLogo(draft)+'<h2>'+esc(d.name||'Search Console')+'</h2><span></span>'+btn('&times;','close')+'</header><div class="pad">'+report+'</div><div class="row bottom">'+back+'<span></span>'+btn('Close','close','blue')+'</div>'
+  if(!drawer.open)drawer.showModal()
+  drawer.scrollTop=0
+  return
+ }
  drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header><div class=tabs>'+['Business','Website','Social media','GMB','History','Search Console'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div><div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
  [logoControls()+group(0)+link(d.website)+btn('Copy contact details','contact','link'),(matched(d)?'<p>Hostinger expiry · '+esc(matched(d).expiry||'Unavailable')+' · Manual date below</p>':'')+group(1)+link(d.url),
  nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(groups.findIndex(([title])=>title===n))+link(d[n+'_url'])+'</details>').join(''),
  '<details open><summary>Compare Contact Details</summary><p>Red indicates a mismatch. Enter the full address in both records. Google details are entered manually.</p><div id=comparison></div></details>'+btn('Copy Google contact','contact','link')+link(d.maps)+' '+link(d.gWeb)+' '+link(d.booking)+group(7)+group(8)+'<h3>Contact details change history</h3>'+historyTable(draft.log.filter(x=>contacts.includes(x[0])))+(changed(draft)?btn('Mark changes reviewed','ack'):'')+group(9),
- '<h3>Change history</h3>'+historyTable(draft.log),
- '<a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Open Google Search Console ↗</a><p>Google Search Console updates these values during sync. Only notes can be edited here.</p><div class=fields>'+field('gsc')+'<div><small>CTR</small><p>'+(searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%')+'</p></div></div>'+group(10)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
+ '<h3>Change history</h3>'+historyTable(draft.log)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
  if(account?.me.role==='viewer')drawer.querySelectorAll('[data-field]').forEach(x=>x.disabled=true);
  if(!drawer.open)drawer.showModal();drawer.scrollTop=0;if(tab===3)compare()
 }

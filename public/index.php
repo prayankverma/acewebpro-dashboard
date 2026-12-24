@@ -184,7 +184,7 @@ try {
                 fail('Business name required.');
             $prev = json_decode($old['data'] ?? '{}', true);
             // Only scStore may write the Google snapshot, including during workbook imports.
-            foreach (['gsc', 'scDate', 'scClicks', 'scViews', 'scPosition', 'scMap'] as $key) {
+            foreach (['gsc', 'scDate', 'scClicks', 'scViews', 'scPosition', 'scMap', 'scNotes'] as $key) {
                 unset($d[$key]);
                 if (array_key_exists($key, $prev)) {
                     $d[$key] = $prev[$key];

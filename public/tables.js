@@ -119,7 +119,7 @@ function reorderGrid(){
 }
 
 function tablePager(total,size,max,choice,key="main",numCurrent=num,unit="records"){
- const presets=[5,6,10,20,25,50,100]
+ const presets=page===13?[4,6,8,10,20,50,100]:[5,6,10,20,25,50,100]
  const custom=choice!=='all'&&!presets.includes(choice)
  const options=[...presets,'all','custom'].map(v=>'<option value="'+v+'" '+(v===(custom?'custom':choice)?'selected':'')+'>'+(v==='all'?'All':v==='custom'?'Custom':v)+'</option>').join('')
  const control=(target,label,text)=>'<button type="button" aria-label="'+label+'" data-page-to="'+target+'" '+(target<1||target>max?'disabled':'')+'>'+text+'</button>'
@@ -147,7 +147,7 @@ function tableSize(key='main'){
  try{value??=localStorage.getItem(storageKey)}catch{}
  if(value==='all')return value
  if(Number.isInteger(+value)&&+value>=1&&+value<=500)return +value
- return page===3?6:pref.size
+ return page===13?4:page===3?6:pref.size
 }
 function updateTablePage(pager,target,choice){
  const key=pager.dataset.pager

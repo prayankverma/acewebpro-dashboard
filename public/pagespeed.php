@@ -63,6 +63,10 @@ function psiMeasure(string $origin,array $previous): array {
         $score=$result['categories']['performance']['score']??null;
         if ($code===200 && empty($result['runtimeError']) && is_numeric($score) && $score>=0 && $score<=1) {
             $audit=['score'=>(int)round(100*$score),'checked'=>$now];
+            $prior=$previous[$device]??[];
+            if (isset($prior['score'])) {
+                $audit['history']=array_slice(array_merge($prior['history']??[],[$prior['score']]),-7);
+            }
             foreach (['accessibility','best-practices','seo'] as $category) {
                 $value=$result['categories'][$category]['score']??null;
                 if (is_numeric($value)&&$value>=0&&$value<=1) $audit[$category]=(int)round(100*$value);

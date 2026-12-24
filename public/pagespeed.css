@@ -4,39 +4,57 @@
 .psiPage [data-band=fair]{--ink:#aa5800;--ring:#f8a52a;--tint:#fff8eb}
 .psiPage [data-band=poor]{--ink:#bb263d;--ring:#f04759;--tint:#fff1f3}
 .psiPage [data-band=none]{--ink:#687c97;--ring:#d8e1ed;--tint:#f7f9fc}
-.psiTotals,.psiDevices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .psiTotals>div,.psiBusiness,.psiPage .smPages{border:1px solid var(--edge);border-radius:13px;background:white;box-shadow:0 2px 6px #10294608}
-.psiTotals>div{padding:16px;font-weight:600;font-size:14px;display:grid;align-content:center}
-.psiTotals>div>b{display:block;font-size:28px;line-height:1.3}
 .psiTotals>div>span,.psiHeading>span,#psiProgress,.psiShot span{font-size:12px;color:#526781;font-weight:400}
 .psiMetric{display:grid;justify-items:center;align-content:center;gap:7px;text-align:center;font-size:12px;font-weight:600}
 .psiRing{--diameter:50px;--stroke:4px;display:grid;place-items:center;width:var(--diameter);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--ring) var(--score),var(--tint) 0);color:var(--ink)}
 .psiRing b{display:grid;place-items:center;width:calc(100% - 2 * var(--stroke));aspect-ratio:1;border-radius:50%;background:var(--tint);font-size:calc(var(--diameter)*.31);font-weight:600;font-variant-numeric:tabular-nums}
-.psiAverage .psiMetric{display:flex;gap:12px;font-size:14px;text-align:left}
-.psiAverage .psiRing{--diameter:64px;flex:none}
-.psiToolbar,.psiHeading,.psiActions,.psiLegend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.psiToolbar{margin:18px 0}
-.psiToolbar select{width:auto;max-width:100%;border-color:#cdd9e7}
-.psiLegend{font-size:12px;gap:14px}
-.psiLegend span:before{content:'';display:inline-block;background:var(--ring);width:9px;height:9px;border-radius:50%;margin-right:5px}
-#psiProgress,.psiActions{margin-left:auto}
-#psiList{display:grid;gap:18px}
-.psiBusiness{overflow:hidden}
-.psiHeading{justify-content:space-between;padding:13px 18px}
-.psiBrand{justify-content:flex-start;border-bottom:1px solid var(--edge);background:#fbfdff;gap:16px}
-.psiBrand img.companyMark{width:120px;height:40px;object-fit:contain;background:white;margin:0}
-.psiBrand h2{margin:0;font:700 16px/1.4 Inter,Arial,sans-serif}
-.psiBrand a{font-size:13px;text-decoration:none;color:#1755c8;overflow-wrap:anywhere}
-.psiActions button{padding:7px 14px}
-.psiDevices{grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr));gap:0}
-.psiDevice{min-width:0}
-.psiDevice+.psiDevice{border-left:1px solid var(--edge)}
-.psiCategories{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:6px 8px 16px;border-bottom:1px solid var(--edge)}
-.psiDetail{display:grid;grid-template-columns:1fr 1fr;margin:18px auto;max-width:630px;align-items:center}
-.psiDetail .psiMetric{font-size:15px;border-right:1px solid var(--edge)}
-.psiDetail .psiRing{--diameter:108px;--stroke:7px}
-.psiShot{display:grid;place-items:center;height:148px;padding:0 12px;text-align:center}
-.psiShot img{max-width:100%;max-height:148px;border:1px solid var(--edge);border-radius:6px;box-shadow:0 2px 6px #07163114}
-.psiError{color:#a4332b;text-align:center;padding:0 14px 12px}
-@container(max-width:860px){.psiTotals{grid-template-columns:repeat(2,minmax(0,1fr))}.psiDevice+.psiDevice{border-left:0;border-top:1px solid var(--edge)}#psiProgress{margin-left:0}}
-@container(max-width:520px){.psiTotals{gap:8px}.psiTotals>div{padding:10px}.psiAverage .psiMetric{display:grid;text-align:center;font-size:12px}.psiAverage .psiRing{--diameter:48px}.psiActions{margin-left:0}.psiDetail .psiRing{--diameter:82px}.psiToolbar select{flex:1}.psiHeading{padding:10px}.psiMetric{font-size:11px}.psiBrand{gap:10px}.psiBrand img.companyMark{width:90px}}
+.psiPage{font-size:13px;--navy:#061a37}
+.psiTop,.psiToolbar,.psiBrand,.psiFoot,.psiActions,.psiSwitch,.psiSwitch button{display:flex;align-items:center;gap:10px}
+.psiTop,.psiFoot,.psiToolbar{flex-wrap:wrap}
+.psiTop{justify-content:space-between;margin-bottom:12px}
+.psiPage button,.psiPage select,.psiPage input{font:inherit;color:inherit;background:white;border:1px solid #ced9e8;border-radius:7px;padding:8px 12px;min-width:0}
+.psiPage button:disabled{opacity:.55;cursor:wait}
+.psiPage button[aria-pressed=true],.psiPage button[aria-current=page],#psiAll{background:var(--navy);color:white;border-color:var(--navy)}
+.psiTotals,.psiGrid,.psiScores{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.psiTotals>div{display:grid;grid-template-columns:1fr 45%;align-items:center;padding:15px 18px;gap:4px}
+.psiTotals strong,.psiTotals span{grid-column:1/-1}
+.psiTotals b{font-size:30px;color:var(--ink)}
+.psiTotals>div:first-child b{color:var(--navy)}
+.psiTotals svg{width:100%;max-height:36px;color:var(--ring)}
+.psiToolbar{margin:20px 0 14px}
+.psiToolbar strong{font-size:18px;margin-right:8px}
+.psiToolbar input{flex:1 1 160px}
+.psiGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.psiBusiness{container-type:inline-size;padding:0 15px;display:flex;flex-direction:column}
+.psiBrand{padding:12px 0;border-bottom:1px solid var(--edge)}
+.psiBrand img.companyMark{width:min(17cqw,100px);height:38px;object-fit:contain}
+.psiName{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}
+.psiName strong{font-size:14px}
+.psiPage a{color:#203c61;text-decoration:none}
+.psiSwitch{gap:0;border:1px solid #c6d3e5;border-radius:8px}
+.psiSwitch button{border:none;padding:8px 10px;font-size:12px;font-weight:600;gap:5px}
+.psiSwitch svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+.psiBody{display:grid;grid-template-columns:23% 1fr;align-items:center;gap:2%;padding:13px 0;flex:1}
+.psiShot{height:143px;display:grid;place-items:center;border-right:1px solid var(--edge);padding-right:8px;text-align:center}
+.psiShot img{display:block;box-sizing:border-box;width:100%;max-height:141px;object-fit:cover;object-position:top;border:3px solid #152337;border-radius:6px}
+.psiShot.mobile img{width:min(72px,100%);height:141px;border-radius:10px}
+.psiShot.desktop img{aspect-ratio:1.55}
+.psiScores{gap:4px;align-items:start}
+.psiMetric{font-size:clamp(10px,1.95cqw,13px);font-weight:500}
+.psiRing{--diameter:clamp(44px,13cqw,82px);--stroke:clamp(3px,1cqw,6px)}
+.psiFoot{border-top:1px solid var(--edge);padding:10px 0;font-size:12px;color:#465b74}
+.psiDelta{color:var(--ink);font-weight:600}
+.psiActions{margin-left:auto;font-weight:600}
+.psiActions button{padding:5px 10px}
+.psiError{color:#ac293c;padding:4px 0 9px}
+.psiPage .smPages{margin-top:15px;flex-wrap:wrap;height:auto;padding:12px}
+.psiPage .smPages button,.psiPage .smPages input,.psiPage .smPages select{padding:6px 8px}
+@container (max-width:959px){.psiGrid{grid-template-columns:1fr}}
+@container (max-width:720px){.psiTotals{grid-template-columns:1fr 1fr;gap:8px}.psiTotals>div{padding:12px}.psiToolbar strong{width:100%}}
+@container (max-width:440px){
+ .psiBrand{flex-wrap:wrap}.psiSwitch{width:100%}.psiSwitch button{flex:1;justify-content:center}
+ .psiScores{grid-template-columns:1fr 1fr;gap:10px}.psiRing{--diameter:50px}
+ .psiBody{grid-template-columns:30% 1fr}.psiActions{width:100%;justify-content:space-between}
+ .psiToolbar input{flex-basis:100%}.psiToolbar select{flex:1}.psiTotals b{font-size:23px}
+}

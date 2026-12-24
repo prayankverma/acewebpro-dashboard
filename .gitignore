@@ -29,3 +29,5 @@ device-test.html
 /private/analytics.lock
 /private/config/analytics-refresh.secret*
 /private/pagespeed/
+
+!/public/acewebpro-metform.zip

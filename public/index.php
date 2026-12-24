@@ -125,6 +125,19 @@ if (!isset($_GET['api'])) {
     echo $shell;
     exit;
 }
+require_once __DIR__.'/leads.php';
+if(isset($_GET['metform'])){
+    header('Content-Type: application/json');
+    if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);exit;}
+    $key=$_SERVER['HTTP_X_ACE_LEAD']??'';
+    if(!preg_match('/^[a-f0-9]{64}$/D',$key)){http_response_code(401);exit;}
+    $raw=file_get_contents('php://input',false,null,0,65537);
+    if(strlen($raw)>65536){http_response_code(413);exit;}
+    $body=json_decode($raw,true,5);
+    if(!is_array($body)){http_response_code(400);exit;}
+    try {receiveLead(db(),$body,$key);}
+    catch(Throwable $e){http_response_code(503);exit;}
+}
 ini_set('session.use_strict_mode', '1');
 session_name($local ? 'AceLocal' : '__Host-ace');
 session_set_cookie_params(['secure' => !$local, 'httponly' => true, 'samesite' => 'Strict', 'path' => '/']);
@@ -170,6 +183,10 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
+    if (in_array($op,['leadList','leadKey'],true)) {
+        if ($account['me']['role']!=='owner') fail('Owner access required.');
+        leadDashboard($p,$op,$b);
+    }
     if ($op==='gbpTracking') {
         if ($account['me']['role']!=='owner' || !is_bool($b['enabled']??null)) fail('Invalid tracking request.');
         if (file_put_contents(gbpTrackingPath(),$b['enabled']?'1':'0',LOCK_EX)!==1) fail('Could not save tracking preference.');

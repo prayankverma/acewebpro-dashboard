@@ -1,0 +1,37 @@
+#panel:has(.ldPage){border:none;background:transparent;box-shadow:none;overflow:visible}
+.ldPage{color:#061a37;container-type:inline-size;font-size:13px}
+.ldControls,.ldHead{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+.ldControls{margin:0 0 16px}
+.ldControls label,.ldSetup label{display:grid;gap:5px;font-weight:600;font-size:12px;min-width:0}
+.ldControls label:first-child{flex:1 1 180px}
+.ldControls :is(button,input,select),.ldSetup :is(button,input,select){height:37px;min-width:0;max-width:100%;padding:7px 12px;border:1px solid #d8e2ee;border-radius:7px;background:white;color:#061a37;font-size:13px}
+.ldControls .blue,.ldSetup .blue{background:#061a37;color:white}
+.ldBox,.ldSetup{background:white;border-radius:12px;border:1px solid #dde5f0;overflow:hidden;margin-bottom:16px}
+.ldHead{padding:15px 18px;align-items:center;justify-content:space-between}
+.ldHead h2,.ldSetup h2{margin:0;font-size:16px}
+.ldHead span,.ldBox small{color:#526781;font-size:12px}
+.ldBox>p{padding:8px 18px 22px}
+.ldBars{max-height:245px;overflow:auto;padding:0 18px 12px}
+.ldBars button{display:grid;grid-template-columns:minmax(120px,24%) 1fr 46px;gap:12px;align-items:center;text-align:left;padding:7px 0;border:0;background:white;font:inherit;color:inherit;width:100%;white-space:normal;overflow-wrap:anywhere}
+.ldBars button b{text-align:right}
+.ldBars i,.ldBars em{display:block;height:12px;border-radius:4px;background:#edf3fb}
+.ldBars em{background:linear-gradient(90deg,#174ea6,#4586fc)}
+.ldScroll{overflow:auto}
+.ldScroll table{min-width:805px;width:100%;table-layout:fixed;border-spacing:0}
+.ldScroll th,.ldScroll td{white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:top;font-size:13px;line-height:1.5;padding:11px 14px}
+.ldScroll th{background:#061a37;color:white}
+.ldScroll th:nth-child(4){width:27%}
+.ldScroll th:last-child{width:15%}
+.ldScroll td{border-bottom:1px solid #e6edf6}
+.ldScroll td p{margin:0;font-size:13px;font-weight:700}
+.ldScroll a,.ldScroll small{display:block}
+.ldScroll summary{cursor:pointer;color:#15498c;font:inherit;padding:0}
+.ldScroll details{padding:0;border:none;background:none;margin:0}
+.ldScroll details[open] summary{font-size:0}
+.ldScroll details[open] summary:before{content:'Hide details';font-size:12px}
+.ldScroll details div{white-space:pre-wrap}
+dialog.ldSetup{position:fixed;inset:0;margin:auto;width:min(440px,94vw);height:fit-content;max-height:90vh;overflow:auto;padding:22px;color:#061a37}
+.ldSetup p,.ldSetup label{margin:14px 0;line-height:1.55}
+.ldSetup input{width:100%;margin-top:10px}
+.ldSetup::backdrop{background:#061a3766}
+@container(max-width:600px){.ldControls label{flex:1 1 40%}.ldControls label:first-child{flex-basis:100%}.ldBars button{gap:6px;grid-template-columns:42% 1fr 30px}}

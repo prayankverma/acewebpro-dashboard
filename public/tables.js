@@ -121,7 +121,7 @@ function reorderGrid(){
 function tablePager(total,size,max,choice,key="main",numCurrent=num,unit="records"){
  const presets=page===13?[4,6,8,10,20,50,100]:[5,6,10,20,25,50,100]
  const custom=choice!=='all'&&!presets.includes(choice)
- const options=[...presets,'all','custom'].map(v=>'<option value="'+v+'" '+(v===(custom?'custom':choice)?'selected':'')+'>'+(v==='all'?'All':v==='custom'?'Custom':v)+'</option>').join('')
+ const options=[...presets,...(page===14?[]:['all']),'custom'].map(v=>'<option value="'+v+'" '+(v===(custom?'custom':choice)?'selected':'')+'>'+(v==='all'?'All':v==='custom'?'Custom':v)+'</option>').join('')
  const control=(target,label,text)=>'<button type="button" aria-label="'+label+'" data-page-to="'+target+'" '+(target<1||target>max?'disabled':'')+'>'+text+'</button>'
  const start=Math.max(1,Math.min(numCurrent-2,max-4))
  let numbers=''
@@ -129,7 +129,7 @@ function tablePager(total,size,max,choice,key="main",numCurrent=num,unit="record
  return '<div class="bottom smPages" role="navigation" aria-label="'+esc(unit)+' pagination" data-pager="'+esc(key)+'" data-unit="'+esc(unit)+'">'+
  '<span aria-live="polite">Showing '+(total?(numCurrent-1)*size+1:0)+'–'+Math.min(numCurrent*size,total)+' of '+total+' '+esc(unit)+'</span>'+
  '<label>Rows per page <select data-size-picker>'+options+'</select></label>'+
- '<form data-custom-size '+(custom?'':'hidden')+'><input type="number" aria-label="Custom rows per page" min="1" max="500" required value="'+size+'"><button>Apply</button></form>'+
+ '<form data-custom-size '+(custom?'':'hidden')+'><input type="number" aria-label="Custom rows per page" min="1" max="'+(page===14?100:500)+'" required value="'+size+'"><button>Apply</button></form>'+
  '<div class="smNumbers">'+control(numCurrent===1?0:1,'First page','«')+control(numCurrent-1,'Previous page','‹')+numbers+control(numCurrent+1,'Next page','›')+control(numCurrent===max?max+1:max,'Last page','»')+'</div>'+
  '<form data-jump><label>Page <input type="number" min="1" max="'+max+'" required value="'+numCurrent+'"> of '+max+'</label><button>Go</button></form></div>'
 }

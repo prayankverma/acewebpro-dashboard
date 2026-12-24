@@ -93,7 +93,13 @@ function reminders(r){
 }
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
 function pill(r,k){let v=r.data[k];return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
-function table(headers,body){return '<div class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function table(headers,body){
+ const unit={User:'users',Domain:'domains',Field:headers[1]==='Original'?'fields':'changes'}[headers[0]]||'records'
+ const choice=tableSize(unit),size=choice==='all'?Math.max(1,body.length):choice
+ const lines=body.map((line,i)=>'<tr'+(i>=size?' hidden':'')+'>'+line.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')
+ return '<div class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>'+
+ tablePager(body.length,size,Math.max(1,Math.ceil(body.length/size)),choice,unit,1,unit)
+}
 function historyCells([k,a,b,t,actor]){return [esc(domainLabel(k)),esc(a||'-'),esc(b||'-'),date(t),!actor&&isConfirmedHistory(t)?'<span title="Historical attribution confirmed by the owner">'+esc(activityAuthor(actor,t))+'</span>':esc(activityAuthor(actor,t))]}
 let portfolio={domains:[]}, hostBusy=false, hostMessage=''
 function businessDomain(d){
@@ -176,7 +182,7 @@ function portfolioPages(n,max){
  return '<div class="portfolioPages"><span>Showing '+(n?(num-1)*businessPageSize+1:0)+'–'+Math.min(num*businessPageSize,n)+' of '+n+' businesses</span><button aria-label="Previous" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+buttons+'<button aria-label="Next" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>'
 }
 function render(){
- const cardMode=page===1,size=cardMode?businessPageSize:pref.size
+ const cardMode=page===1,choice=cardMode?businessPageSize:tableSize()
  document.body.classList.toggle('portfolio',page===1)
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
@@ -192,7 +198,7 @@ function render(){
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){$('#panel').innerHTML=hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
  let subset=rows.filter(r=>(page===7||Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query))&&Object.entries(filters).every(([k,v])=>!v||(page===1&&v==='Not recorded'?!r.data[k]:r.data[k]===v))&&(metric<0||metrics[metric][3](r.data)));
- let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),max=Math.max(1,Math.ceil(list.length/size));num=Math.min(num,max);
+ let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size));num=Math.min(num,max);
  let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by'],[],['Website','API sync','GSC','Sitemap','Report date','Clicks','Impressions','CTR','Avg. position']][page];
  activeGrid=gridLayout(heads,list);
  if(page===1&&businessSort!=='custom'){
@@ -210,7 +216,7 @@ function render(){
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),esc(scResult(r)),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
  return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):'<div class="row bottom"><p>Page '+num+' of '+max+'</p><span></span>'+'<button data-a=prev '+(num<=1?'disabled':'')+'>Previous</button><button data-a=next '+(num>=max?'disabled':'')+'>Next</button>'+'</div>')
+ $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+btn('Import','import')+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
  if(page===1){
   $('h1').insertAdjacentHTML('beforeend','<span>'+rows.length+'</span>')
  }

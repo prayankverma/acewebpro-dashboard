@@ -117,3 +117,81 @@ function reorderGrid(){
  }
  draw();dlg.showModal()
 }
+
+function tablePager(total,size,max,choice,key="main",numCurrent=num,unit="records"){
+ const presets=[5,6,10,20,25,50,100]
+ const custom=choice!=='all'&&!presets.includes(choice)
+ const options=[...presets,'all','custom'].map(v=>'<option value="'+v+'" '+(v===(custom?'custom':choice)?'selected':'')+'>'+(v==='all'?'All':v==='custom'?'Custom':v)+'</option>').join('')
+ const control=(target,label,text)=>'<button type="button" aria-label="'+label+'" data-page-to="'+target+'" '+(target<1||target>max?'disabled':'')+'>'+text+'</button>'
+ const start=Math.max(1,Math.min(numCurrent-2,max-4))
+ let numbers=''
+ for(let i=start;i<=Math.min(max,start+4);i++)numbers+='<button type="button" data-page-to="'+i+'" aria-label="Page '+i+'" '+(i===numCurrent?'aria-current="page"':'')+'>'+i+'</button>'
+ return '<div class="bottom smPages" role="navigation" aria-label="'+esc(unit)+' pagination" data-pager="'+esc(key)+'" data-unit="'+esc(unit)+'">'+
+ '<span aria-live="polite">Showing '+(total?(numCurrent-1)*size+1:0)+'–'+Math.min(numCurrent*size,total)+' of '+total+' '+esc(unit)+'</span>'+
+ '<label>Rows per page <select data-size-picker>'+options+'</select></label>'+
+ '<form data-custom-size '+(custom?'':'hidden')+'><input type="number" aria-label="Custom rows per page" min="1" max="500" required value="'+size+'"><button>Apply</button></form>'+
+ '<div class="smNumbers">'+control(numCurrent===1?0:1,'First page','«')+control(numCurrent-1,'Previous page','‹')+numbers+control(numCurrent+1,'Next page','›')+control(numCurrent===max?max+1:max,'Last page','»')+'</div>'+
+ '<form data-jump><label>Page <input type="number" min="1" max="'+max+'" required value="'+numCurrent+'"> of '+max+'</label><button>Go</button></form></div>'
+}
+function tableUnit(){
+ return ({0:'businesses',2:'websites',3:'businesses',4:'businesses',5:'reminders',7:'domains',9:'changes',11:'websites'})[page]||'records'
+}
+const temporarySizes=new Map()
+function tableSizeKey(key){
+ const user=account?.me?.email||'preview'
+ return page===3&&key==='main'?'aceSocialRows:'+user:'aceRows:'+user+':'+page+':'+key
+}
+function tableSize(key='main'){
+ const storageKey=tableSizeKey(key)
+ let value=temporarySizes.get(storageKey)
+ try{value??=localStorage.getItem(storageKey)}catch{}
+ if(value==='all')return value
+ if(Number.isInteger(+value)&&+value>=1&&+value<=500)return +value
+ return page===3?6:pref.size
+}
+function updateTablePage(pager,target,choice){
+ const key=pager.dataset.pager
+ if(choice!==undefined){
+  const storageKey=tableSizeKey(key)
+  temporarySizes.set(storageKey,choice)
+  try{localStorage.setItem(storageKey,String(choice))}catch{notify('Page size saved for this session only.')}
+ }
+ if(key==='main'){
+  num=target
+  render()
+  return
+ }
+ // Keep the surrounding form, draft and other tables intact.
+ const scroll=pager.previousElementSibling,lines=scroll.querySelectorAll('tbody tr')
+ const value=tableSize(key),size=value==='all'?Math.max(1,lines.length):value
+ const max=Math.max(1,Math.ceil(lines.length/size))
+ const current=Math.max(1,Math.min(max,target))
+ lines.forEach((line,i)=>{line.hidden=i<(current-1)*size||i>=current*size})
+ scroll.scrollTop=0
+ pager.outerHTML=tablePager(lines.length,size,max,value,key,current,pager.dataset.unit)
+}
+document.addEventListener('click',event=>{
+ const control=event.target.closest('[data-page-to]')
+ if(control&&!control.disabled)updateTablePage(control.closest('[data-pager]'),Number(control.dataset.pageTo))
+})
+document.addEventListener('change',event=>{
+ const picker=event.target
+ if(!picker.matches('[data-size-picker]'))return
+ const pager=picker.closest('[data-pager]')
+ if(picker.value==='custom'){
+  const form=pager.querySelector('[data-custom-size]')
+  form.hidden=false
+  form.querySelector('input').select()
+  return
+ }
+ updateTablePage(pager,1,picker.value==='all'?'all':Number(picker.value))
+})
+document.addEventListener('submit',event=>{
+ const form=event.target
+ if(!form.matches('[data-custom-size],[data-jump]'))return
+ event.preventDefault()
+ const pager=form.closest('[data-pager]'),value=form.querySelector('input').valueAsNumber
+ if(!form.checkValidity())return
+ if(form.matches('[data-custom-size]'))updateTablePage(pager,1,value)
+ else updateTablePage(pager,value)
+})

@@ -118,7 +118,7 @@ function authorize(PDO $p,string $op,array $b):array{
     }
     $_SESSION['last']=time();
     $admin=$me['role']==='owner';
-    if(!$admin&&!in_array($op,$me['role']==='editor'?['list','save','gbpRead']:['list','gbpRead'],true))fail('Your role does not allow this action.');
+    if(!$admin&&!in_array($op,$me['role']==='editor'?['list','save','gbpRead','pageSpeed']:['list','gbpRead'],true))fail('Your role does not allow this action.');
     if($op==='editUser'){
         if(!$admin||!$owner)fail('Only the registered owner can edit users.');
         $old=strtolower(trim((string)($b['original']??'')));

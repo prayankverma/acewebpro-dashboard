@@ -1,0 +1,13 @@
+#psiSummary{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding:14px 18px;background:#f2f6fc;color:#183153;border-bottom:1px solid #dee7f4;font-size:13px}
+.psiLegend{margin-left:auto;color:#475569}
+.psiScore{display:inline-flex;align-items:baseline;gap:2px;border-radius:8px;padding:5px 9px;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.psiScore small{margin:0;font-size:11px;color:inherit;letter-spacing:0}
+.psiScore[data-level=good]{color:#076039;background:#daf8e8}
+.psiScore[data-level=fair]{color:#854600;background:#fff2cc}
+.psiScore[data-level=poor]{color:#ac1933;background:#ffe5ea}
+.psiEmpty{color:#64748b}
+[data-speed=test]{font-size:12px}
+[data-speed=test] .link{padding:3px 7px 3px 0}
+.psiOld{font-size:11px;color:#9c4215}
+.psiReport{font-size:12px;color:#184cb1}
+@media(max-width:800px){.psiLegend{margin-left:0}}

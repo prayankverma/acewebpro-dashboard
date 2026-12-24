@@ -44,6 +44,23 @@ require_once __DIR__ . '/accounts.php';
 require_once __DIR__.'/search-console.php';
 require_once __DIR__.'/ga4.php';
 require_once __DIR__.'/gbp.php';
+require_once __DIR__.'/pagespeed.php';
+if (PHP_SAPI==='cli' && ($argv[1]??'')==='pagespeed') {
+    $failed=0;
+    $sites=[];
+    foreach (db()->query('SELECT data FROM ace_business') as $row) {
+        $origin=psiOrigin(json_decode($row['data'],true));
+        if ($origin) $sites[$origin]=true;
+    }
+    foreach ($sites as $origin=>$_) {
+        try {
+            $report=psiCheck($origin);
+            if (isset($report['mobile']['error'])||isset($report['desktop']['error'])) $failed++;
+        } catch (Throwable $e) {$failed++;}
+    }
+    echo count($sites)." sites, ".$failed." with errors.".PHP_EOL;
+    exit($failed?1:0);
+}
 if (PHP_SAPI==='cli' && ($argv[1]??'')==='analytics') {
     try {
         $state=gaSync(db(),true);
@@ -143,6 +160,17 @@ try {
             unset($_SESSION['gbpRead']);
             reply(['connected'=>true]);
         } catch (Throwable $e) { fail('Google authorization failed. Check the web client and reconnect.'); }
+    }
+    if ($op==='pageSpeed') {
+        if (!in_array($account['me']['role'],['owner','editor'],true)) fail('Read-only access.');
+        $stmt=$p->prepare('SELECT data FROM ace_business WHERE id=?');
+        $stmt->execute([(string)($b['id']??'')]);
+        $raw=$stmt->fetchColumn();
+        if (!$raw||!($origin=psiOrigin(json_decode($raw,true)))) fail('A public website is required.');
+        session_write_close();
+        @set_time_limit(70);
+        try {reply(['report'=>['origin'=>$origin]+psiCheck($origin,!empty($b['force']))]);}
+        catch (Throwable $e) {fail('PageSpeed unavailable. Check PHP cURL and private storage.');}
     }
     if ($op==='gbpRead') {
         if (!is_readable(gbpPath())) fail('Connect Google Business Profile first.');
@@ -264,7 +292,7 @@ try {
         if (isset($rows[$l['business']]))
             $rows[$l['business']]['log'][] = [$l['fieldname'], $l['before_value'], $l['after_value'], (int) $l['stamp'], $l['changed_by'] ?? null];
     }
-    reply(['gbp'=>gbpConfig(),'analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
+    reply(['speed'=>psiState($rows),'gbp'=>gbpConfig(),'analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
 } catch (PortfolioError $e) {
     fail($e->getMessage());
 } catch (Throwable $e) {

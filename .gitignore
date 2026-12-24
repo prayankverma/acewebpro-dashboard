@@ -28,3 +28,4 @@ device-test.html
 /private/analytics-status.json*
 /private/analytics.lock
 /private/config/analytics-refresh.secret*
+/private/pagespeed/

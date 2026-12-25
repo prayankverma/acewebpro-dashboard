@@ -2,16 +2,21 @@ const ns='http://schemas.openxmlformats.org/',rel=ns+'officeDocument/2006/relati
 function columns(){return ['ID','Revision',...groups.flatMap(([title,fields])=>Object.values(fields).map(label=>title+' / '+label))]}
 function letters(i){return (i>=26?letters(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26)}
 async function exportBook(){
+ let headers=columns(),values=[headers,...rows.map(r=>[r.id,r.rev,...Object.keys(labels).map(k=>r.data[k])])];
+ return downloadWorkbook('Businesses','Ace-businesses-'+today()+'.xlsx',values)
+}
+async function downloadWorkbook(sheet,filename,values){
+ const headers=values[0]
  let zip=new JSZip(),xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
  relationships=(type,path)=>'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+path+'"/></Relationships>';
  zip.file('[Content_Types].xml',xml+'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
  zip.file('_rels/.rels',xml+relationships('officeDocument','xl/workbook.xml'));
- zip.file('xl/workbook.xml',xml+'<workbook xmlns="'+sheetNS+'" xmlns:r="'+rel+'"><sheets><sheet name="Businesses" sheetId="1" r:id="rId1"/></sheets></workbook>');
+ zip.file('xl/workbook.xml',xml+'<workbook xmlns="'+sheetNS+'" xmlns:r="'+rel+'"><sheets><sheet name="'+esc(sheet)+'" sheetId="1" r:id="rId1"/></sheets></workbook>');
  zip.file('xl/_rels/workbook.xml.rels',xml+relationships('worksheet','worksheets/sheet1.xml'));
- let headers=columns(),values=[headers,...rows.map(r=>[r.id,r.rev,...Object.keys(labels).map(k=>r.data[k])])];
+
  let content=values.map((line,i)=>'<row r="'+(i+1)+'">'+line.map((x,j)=>'<c r="'+letters(j)+(i+1)+'" t="inlineStr"><is><t xml:space="preserve">'+esc(x).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')+'</t></is></c>').join('')+'</row>').join('');
  zip.file('xl/worksheets/sheet1.xml',xml+'<worksheet xmlns="'+sheetNS+'"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="1" topLeftCell="D2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+headers.length+'" width="38" customWidth="1"/></cols><sheetData>'+content+'</sheetData><autoFilter ref="A1:'+letters(headers.length-1)+values.length+'"/></worksheet>');
- let a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob',compression:'DEFLATE'}));a.download='Ace-businesses-'+today()+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ let a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob',compression:'DEFLATE'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 async function importBook(file){
  if(file.size>8000000)throw Error('Maximum file size is 8 MB');

@@ -52,3 +52,11 @@ dialog.ldSetup{position:fixed;inset:0;margin:auto;width:min(440px,94vw);height:f
 .ldEntry dt{color:#526781;font-weight:600}
 .ldEntry dd{white-space:pre-wrap}
 .ldBars button i{position:static;display:block;width:100%;margin:0;height:12px;border-radius:6px}
+
+.ldScroll .ldContact{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 6px;align-items:baseline;margin-top:3px}
+.ldContact>span{color:#526781;font-size:12px}
+.ldContact a{color:#164e96;overflow-wrap:anywhere}
+.ldScroll th:nth-child(2){width:25%}
+.ldScroll th:nth-child(3){width:20%}
+#ldExport{background:#061a37;color:white;border-radius:7px;padding:8px 12px}
+#ldExport:disabled{opacity:.55}

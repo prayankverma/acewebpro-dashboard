@@ -31,11 +31,11 @@ function leadActions(r){
 }
 function leadRow(r){
  const tel=(r.phone||'').replace(/[^0-9+]/g,'')
- const contact=(r.email?'<a href="mailto:'+encodeURIComponent(r.email)+'">'+esc(r.email)+'</a>':'')+
- (tel?'<a href="tel:'+tel+'">'+esc(r.phone)+'</a>':'')
+ const contact='<div class="ldContact"><span>Mobile:</span>'+(tel?'<a href="tel:'+tel+'">'+esc(r.phone)+'</a>':'<span>&mdash;</span>')+
+ '<span>Email:</span>'+(r.email?'<a href="mailto:'+encodeURIComponent(r.email)+'">'+esc(r.email)+'</a>':'<span>&mdash;</span>')+'</div>'
  const time=new Date(r.stamp*1000)
  return '<tr><td><p>'+esc(leadName(r.business))+'</p><small>'+esc(r.form)+'</small></td><td>'+
- (r.name?'<p>'+esc(r.name)+'</p>':'')+(contact||(!r.name?'&mdash;':''))+'</td><td>'+
+ (r.name?'<p>'+esc(r.name)+'</p>':'')+contact+'</td><td>'+
  (r.service?'<p>'+esc(r.service)+'</p>':'')+'<div class="ldSnippet">'+esc(r.message||'No message')+'</div></td><td>'+
  esc(time.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}))+'<small>'+esc(time.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}))+'</small></td>'+
  '<td><div class="ldActions"><button data-entry>View entry</button>'+leadActions(r)+'</div></td></tr>'
@@ -44,16 +44,43 @@ function leadDetails(r){
  const box=document.createElement('dialog')
  box.className='ldSetup ldEntry'
  box.setAttribute('aria-label','Form entry')
- const fields=[['Company',leadName(r.business)],['Form',r.form],['Received',new Date(r.stamp*1000).toLocaleString()],['Name',r.name],['Email',r.email],['Phone',r.phone],['Service',r.service],...Object.entries(r.extra||{}),['Message',r.message],['Source page',r.source]]
+ const fields=[['Company',leadName(r.business)],['Form',r.form],['Received',new Date(r.stamp*1000).toLocaleString()],['Name',r.name],['Mobile',r.phone],['Email',r.email],['Service',r.service],...Object.entries(r.extra||{}),['Message',r.message],['Source page',r.source]]
  box.innerHTML='<div class="ldHead"><h2>Form entry</h2><button type="button">Close</button></div><dl>'+fields.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'Not captured')+'</dd>').join('')+'</dl>'
  document.body.append(box)
  box.querySelector('button').onclick=()=>box.close()
  box.onclose=()=>box.remove()
  box.showModal()
 }
+async function exportLeads(button,total){
+ const filter={...leadFilter,...leadRange()}
+ const company=filter.business?leadName(filter.business):'All companies'
+ const filename=['Enquiries',company.replace(/[^a-z0-9 -]/gi,'_').slice(0,80),filter.folder,filter.from,filter.to].join('-')+'.xlsx'
+ const items=[],seen=new Set(),caption=button.textContent
+ button.disabled=true
+ try{
+  for(let n=1;items.length<total;n++){
+   button.textContent='Exporting '+items.length+' / '+total
+   const result=await accountRequest('leadList',{...filter,page:n,size:100})
+   if(!button.isConnected)return
+   if(result.total!==total||result.page!==n||!result.items.length)throw Error('Leads changed. Refresh and export again.')
+   for(const r of result.items){
+    if(seen.has(r.id)||(filter.business&&r.business!==filter.business))throw Error('Leads changed. Refresh and export again.')
+    seen.add(r.id)
+    items.push(r)
+   }
+  }
+  items.sort((a,b)=>leadName(a.business).localeCompare(leadName(b.business))||b.stamp-a.stamp)
+  const extras=[...new Set(items.flatMap(r=>Object.keys(r.extra||{})))]
+  const headers=['Company','Name','Mobile','Email','Form','Service','Message','Received (UTC)','Source page','Important','Spam',...extras]
+  const values=items.map(r=>[leadName(r.business),r.name,r.phone,r.email,r.form,r.service,r.message,
+   new Date(r.stamp*1000).toISOString(),r.source,r.important?'Yes':'No',r.spam?'Yes':'No',...extras.map(k=>r.extra?.[k]??'')])
+  await downloadWorkbook('Enquiries',filename,[headers,...values])
+ }catch(e){notify(e.message)}
+ finally{button.disabled=false;button.textContent=caption}
+}
 function leadToolbar(data){
  return '<div class="ldHead"><div class="ldActions">'+Object.entries({inbox:'Inbox',important:'Important',spam:'Spam'}).map(([key,label])=>'<button data-folder="'+key+'" aria-pressed="'+(leadFilter.folder===key)+'">'+label+' ('+data.tabs[key]+')</button>').join('')+
- '</div><form id="ldFind"><input type="search" aria-label="Search enquiries" placeholder="Search enquiries" maxlength="120" value="'+esc(leadFilter.term)+'"><button>Search</button></form></div>'
+ '</div><form id="ldFind"><input type="search" aria-label="Search enquiries" placeholder="Search enquiries" maxlength="120" value="'+esc(leadFilter.term)+'"><button>Search</button></form><button id="ldExport" class="blue" '+(data.total?'':'disabled')+'>Export Excel ('+data.total+')</button></div>'
 }
 async function renderLeads(){
  if(!isOwner())return
@@ -84,6 +111,7 @@ async function renderLeads(){
    tablePager(data.total,size,max,size,'main',num,'leads')+'</section>'
   result.querySelectorAll('[data-business-filter]').forEach(el=>el.onclick=()=>{leadFilter.business=el.dataset.businessFilter;reload()})
   result.querySelectorAll('[data-folder]').forEach(el=>el.onclick=()=>{leadFilter.folder=el.dataset.folder;reload()})
+  $('#ldExport').onclick=e=>exportLeads(e.currentTarget,data.total)
   $('#ldFind').onsubmit=e=>{e.preventDefault();leadFilter.term=e.target.querySelector('input').value.trim();reload()}
   result.querySelectorAll('tbody tr').forEach((tr,i)=>{
    const item=data.items[i]

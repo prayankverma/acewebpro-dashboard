@@ -26,16 +26,21 @@ function receiveLead(PDO $p,array $b,string $key):void {
         $data[$field]=trim(substr(strip_tags($v),0,$max));
     }
     if($data['email']!==''&&!filter_var($data['email'],FILTER_VALIDATE_EMAIL))$data['email']='';
-    if(!$data['phone']&&!$data['email']&&!$data['message'])fail('Check contact field mapping');
+    $data['plugin']=($b['plugin']??'')==='MetForm'?'MetForm':'';
     $data['extra']=[];
-    foreach(['City','Company name','Preferred date','Preferred time','Job title','Enquiry type','Budget','Postal code'] as $label){
-        $value=$b['extra'][$label]??'';
-        if(is_string($value)&&trim($value)!=='')$data['extra'][$label]=substr(trim(strip_tags($value)),0,250);
+    foreach((array)($b['extra']??[]) as $label=>$value){
+        if(!is_string($value)||trim($value)==='')continue;
+        $label=trim(strip_tags((string)$label));
+        if($label===''||preg_match('/password|passwd|passcode|secret|token|nonce|captcha|creditcard|cardnumber|payment|cvv|iban|bankaccount|signature|upload|attachment|medical|diagnosis|passport|ssn|^pin$|^otp$/i',preg_replace('/[^a-z0-9]/i','',$label)))continue;
+        $data['extra'][substr($label,0,300)]=substr(trim(strip_tags($value)),0,6000);
     }
+    if(!$data['phone']&&!$data['email']&&!$data['message']&&!$data['extra'])fail('Check contact field mapping');
+    $payload=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR);
+    if(strlen($payload)>65000)fail('Entry too large');
     $eventId=hash('sha256',$id.'|'.$event);
     $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'ON DUPLICATE KEY UPDATE event_id=event_id':'ON CONFLICT(event_id) DO NOTHING';
     sqlRun($p,"INSERT INTO ace_leads(event_id,business,stamp,payload) VALUES(?,?,?,?) $tail",
-        [$eventId,$id,$stamp,json_encode($data,JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR)]);
+        [$eventId,$id,$stamp,$payload]);
     reply(['accepted'=>true]);
 }
 

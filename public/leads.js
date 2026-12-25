@@ -44,7 +44,7 @@ function leadDetails(r){
  const box=document.createElement('dialog')
  box.className='ldSetup ldEntry'
  box.setAttribute('aria-label','Form entry')
- const fields=[['Company',leadName(r.business)],['Form',r.form],['Received',new Date(r.stamp*1000).toLocaleString()],['Name',r.name],['Mobile',r.phone],['Email',r.email],['Service',r.service],...Object.entries(r.extra||{}),['Message',r.message],['Source page',r.source]]
+ const fields=[['Company',leadName(r.business)],['Source plugin',r.plugin],['Form',r.form],['Received',new Date(r.stamp*1000).toLocaleString()],['Name',r.name],['Mobile',r.phone],['Email',r.email],['Service',r.service],...Object.entries(r.extra||{}),['Message',r.message],['Source page',r.source]]
  box.innerHTML='<div class="ldHead"><h2>Form entry</h2><button type="button">Close</button></div><dl>'+fields.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'Not captured')+'</dd>').join('')+'</dl>'
  document.body.append(box)
  box.querySelector('button').onclick=()=>box.close()
@@ -71,9 +71,9 @@ async function exportLeads(button,total){
   }
   items.sort((a,b)=>leadName(a.business).localeCompare(leadName(b.business))||b.stamp-a.stamp)
   const extras=[...new Set(items.flatMap(r=>Object.keys(r.extra||{})))]
-  const headers=['Company','Name','Mobile','Email','Form','Service','Message','Received (UTC)','Source page','Important','Spam',...extras]
-  const values=items.map(r=>[leadName(r.business),r.name,r.phone,r.email,r.form,r.service,r.message,
-   new Date(r.stamp*1000).toISOString(),r.source,r.important?'Yes':'No',r.spam?'Yes':'No',...extras.map(k=>r.extra?.[k]??'')])
+  const headers=['Company','Name','Mobile','Email','Source plugin','Form','Service','Message','Received (UTC)','Source page','Important','Spam',...extras]
+  const values=items.map(r=>[leadName(r.business),r.name,r.phone,r.email,r.plugin||'',r.form,r.service,r.message,
+   new Date(r.stamp*1000).toISOString(),r.source,r.important?'Yes':'No',r.spam?'Yes':'No',...extras.map(k=>Object.prototype.hasOwnProperty.call(r.extra||{},k)?r.extra[k]:'')])
   await downloadWorkbook('Enquiries',filename,[headers,...values])
  }catch(e){notify(e.message)}
  finally{button.disabled=false;button.textContent=caption}
@@ -135,10 +135,10 @@ function leadSetup(connected){
  box.className='ldSetup'
  box.setAttribute('aria-label','Connect a MetForm website')
  box.innerHTML='<h2>Connect a MetForm website</h2><p>Install and activate the connector on the company website.</p>'+
- '<a href="acewebpro-metform.zip?v=120" download>Download WordPress plugin</a>'+
+ '<a href="acewebpro-metform.zip?v=140" download>Download WordPress plugin</a>'+
  '<label>Company<select>'+leadOptions(leadFilter.business)+'</select></label><p id="ldStatus"></p>'+
  '<div><button class="blue" id="ldCreate">Create key</button> <button id="ldRevoke">Revoke key</button></div>'+
- '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key. Choose all current and future forms or selected forms only. Exclude sensitive forms, save and submit a test enquiry. Use custom mapping if any fields are missing.</p><button id="ldClose">Close</button>'
+ '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key. Choose all current and future forms or selected forms only. Exclude sensitive forms, save and submit a test enquiry. Use Additional fields to select custom questions. Use Custom mapping for any missing contact fields.</p><button id="ldClose">Close</button>'
  document.body.append(box)
  const select=box.querySelector('select'),key=box.querySelector('input')
  function display(){

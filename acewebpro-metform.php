@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.2.0
+ * Version: 1.4.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -50,6 +50,40 @@ function ace_mf_normalize($name){
 function ace_mf_sensitive($key){
     return preg_match('/password|passwd|passcode|secret|token|nonce|captcha|creditcard|cardnumber|payment|cvv|cvc|iban|bankaccount|signature|upload|attachment|file|medical|diagnosis|passport|ssn|^pin$|^otp$/',$key);
 }
+function ace_mf_detect($id){
+    $tree=get_post_meta($id,'_elementor_data',true);
+    if(is_string($tree))$tree=json_decode($tree,true);
+    if(!is_array($tree))return [];
+    $labels=[];
+    while($tree){
+        $node=array_pop($tree);
+        if(!is_array($node))continue;
+        if(is_array($node['elements']??null)){
+            foreach($node['elements'] as $child)$tree[]=$child;
+        }
+        $type=$node['widgetType']??'';
+        if(!preg_match('/^mf-(text|name|text-input|first-name|last-name|email|tel|telephone|phone|number|textarea|select|multi-select|checkbox|radio|date|time|url|dropdown|country|address|switch|range|rating|list|date-picker|time-picker)$/',$type))continue;
+        $settings=$node['settings']??[];
+        $raw=$settings['mf_input_name']??$type;
+        if(!is_string($raw)||$raw===''||ace_mf_sensitive(ace_mf_normalize($raw)))continue;
+        $label=$raw;
+        foreach(['mf_input_label','mf_input_placeholder','mf_input_title','label','placeholder'] as $field){
+            $caption=$settings[$field]??'';
+            if(!is_string($caption))continue;
+            $caption=trim(html_entity_decode(wp_strip_all_tags($caption),ENT_QUOTES,'UTF-8'));
+            if(in_array(ace_mf_normalize($caption),['','text','textfield','input','textinput','label','default'],true))continue;
+            $label=$caption;
+            break;
+        }
+        $check=ace_mf_normalize($label);
+        if(ace_mf_sensitive($check)||preg_match('/birth|health|religion|race|gender|insurance|nationality|ethnicity|taxid|licen[cs]e|socialsecurity|socialinsurance|^sin$/',$check))continue;
+        $labels[$raw]=wp_html_excerpt($label,80);
+    }
+    return $labels;
+}
+function ace_mf_label_key($label){
+    return preg_replace('/^(?:please)?(?:enter|type|provide|select|choose)?(?:your)?/','',ace_mf_normalize($label));
+}
 function ace_mf_map($id,$data,$c){
     $available=[];
     foreach(['mf-name','mf-full-name','name','full-name'] as $group){
@@ -74,7 +108,7 @@ function ace_mf_map($id,$data,$c){
         $value=sanitize_textarea_field((string)$value);
         if($value!=='')$available[$raw]=[$key,$value];
     }
-    $lead=[];$nameKey='';
+    $lead=[];$nameKey='';$used=[];
     foreach(ace_mf_fields() as $field=>$default){
         $lead[$field]='';
         $override=$c['overrides'][$id][$field]??'';
@@ -84,15 +118,34 @@ function ace_mf_map($id,$data,$c){
             $alias=trim($alias);
             if($alias==='')continue;
             $wanted=ace_mf_normalize($alias);
-            $candidates=isset($available[$alias])?[$available[$alias]]:($override!==''?[]:$available);
-            foreach($candidates as [$key,$value]){
+            $candidates=isset($available[$alias])?[$alias=>$available[$alias]]:($override!==''?[]:$available);
+            foreach($candidates as $candidateKey=>[$key,$value]){
                 if($key!==$wanted)continue;
                 if($field==='email'&&!is_email($value))continue;
                 if($field==='name')$nameKey=$key;
+                $used[$candidateKey]=true;
                 $lead[$field]=wp_html_excerpt($value,$field==='message'?5000:250);
                 break 2;
             }
         }
+    }
+    $labels=ace_mf_detect($id);
+    foreach(ace_mf_fields() as $field=>$default){
+        if($lead[$field]!==''||$c[$field]===''||($c['overrides'][$id][$field]??'')!=='')continue;
+        $aliases=array_map('ace_mf_label_key',explode(',',$c[$field]));
+        $matches=[];
+        foreach($labels as $raw=>$caption){
+            if(!isset($available[$raw])||isset($used[$raw]))continue;
+            $key=ace_mf_label_key($caption);
+            if($key!==''&&in_array($key,$aliases,true))$matches[$raw]=$key;
+        }
+        if(count($matches)!==1)continue;
+        $raw=key($matches);
+        $value=$available[$raw][1];
+        if($field==='email'&&!is_email($value))continue;
+        if($field==='name')$nameKey=$matches[$raw];
+        $lead[$field]=wp_html_excerpt($value,$field==='message'?5000:250);
+        $used[$raw]=true;
     }
     $last=$lead['surname'];
     if($last!==''&&!in_array($nameKey,['fullname','yourname','customername','contactname'],true)
@@ -103,6 +156,13 @@ function ace_mf_map($id,$data,$c){
     foreach(ace_mf_extras() as $field=>$label){
         if($lead[$field]!=='')$lead['extra'][$label]=$lead[$field];
         unset($lead[$field]);
+    }
+    // Send only extra fields explicitly approved for this form.
+    foreach($c['additional'][$id]??[] as $raw){
+        if(isset($used[$raw])||!isset($available[$raw],$labels[$raw]))continue;
+        $label=$labels[$raw];
+        if(isset($lead['extra'][$label]))$label.=' ('.$raw.')';
+        $lead['extra'][$label]=wp_html_excerpt($available[$raw][1],1500);
     }
     return $lead;
 }
@@ -139,6 +199,9 @@ function ace_mf_settings(){
                 foreach(['ids','exclude'] as $list)$c[$list]=array_values(array_diff($c[$list],[$id]));
                 if($post['policy'][$id]==='include')$c['ids'][]=$id;
                 if($post['policy'][$id]==='exclude')$c['exclude'][]=$id;
+                $allowed=ace_mf_detect($id);
+                $selected=array_map('sanitize_text_field',(array)($post['additional'][$id]??[]));
+                $c['additional'][$id]=array_values(array_intersect($selected,array_keys($allowed)));
                 unset($c['overrides'][$id]);
                 foreach(ace_mf_fields() as $field=>$default){
                     $v=trim(sanitize_text_field($post['map'][$id][$field]??''));
@@ -170,6 +233,13 @@ function ace_mf_settings(){
         foreach(ace_mf_fields() as $field=>$default){
             echo '<p><label>'.esc_html(ace_mf_extras()[$field]??ucfirst($field)).'<br><input name="map['.$id.']['.$field.']" value="'.esc_attr($c['overrides'][$id][$field]??'').'"></label></p>';
         }
+        echo '</details><details><summary>Additional fields</summary><p>Tick the extra answers to include in View Entry and Excel. Mapped answers appear only once. Do not select sensitive information.</p>';
+        $detected=ace_mf_detect($id);
+        foreach($detected as $raw=>$label){
+            $checked=in_array((string)$raw,$c['additional'][$id]??[],true);
+            echo '<p><label><input type="checkbox" name="additional['.$id.'][]" value="'.esc_attr($raw).'" '.checked($checked,true,false).'> '.esc_html($label).' <code>'.esc_html($raw).'</code></label></p>';
+        }
+        if(!$detected)echo '<p>No supported fields detected. Use custom mapping above.</p>';
         echo '</details></td></tr>';
     }
     echo '</tbody></table><details><summary>Site-wide field aliases</summary>Names are checked in order. Common prefixes, separators and numeric suffixes are ignored.';
@@ -188,9 +258,9 @@ add_action('metform_after_store_form_data',function($form_id,$data){
     foreach(array_keys($data) as $field){
         if(preg_match('/password|passwd|passcode|creditcard|cardnumber|cvv|cvc|bankaccount|^otp$/',ace_mf_normalize($field)))return;
     }
-    $lead=ace_mf_map($id,$data,$c)+['form_id'=>$id,'event'=>wp_generate_uuid4(),'stamp'=>time(),
+    $lead=ace_mf_map($id,$data,$c)+['plugin'=>'MetForm','form_id'=>$id,'event'=>wp_generate_uuid4(),'stamp'=>time(),
         'form'=>get_the_title($id).' #'.$id,'source'=>ace_mf_source()];
-    if(!$lead['email']&&!$lead['phone']&&!$lead['message']){
+    if(!$lead['email']&&!$lead['phone']&&!$lead['message']&&empty($lead['extra'])){
         update_option('ace_mf_delivery','Check the contact field names.',false);
         return;
     }
@@ -200,13 +270,18 @@ add_action('metform_after_store_form_data',function($form_id,$data){
 function ace_mf_send($lead,$attempt,$fingerprint){
     $c=ace_mf_config();
     if(!ace_mf_enabled((int)$lead['form_id'],$c)||!hash_equals($fingerprint,hash('sha256',$c['key'])))return;
+    $json=wp_json_encode($lead,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+    if(!$json||strlen($json)>65536){
+        update_option('ace_mf_delivery','Entry too large. Review additional fields.',false);
+        return;
+    }
     $response=wp_remote_post('https://workspace.acewebpro.com/index.php?api&metform=1',[
         'headers'=>['Content-Type'=>'application/json','X-Ace-Lead'=>$c['key']],
-        'body'=>wp_json_encode($lead),'timeout'=>5,'redirection'=>0
+        'body'=>$json,'timeout'=>5,'redirection'=>0
     ]);
     $ok=!is_wp_error($response)&&wp_remote_retrieve_response_code($response)===200
         &&!empty(json_decode(wp_remote_retrieve_body($response),true)['accepted']);
-    $status=$ok?'Delivered':'Failed. Check key, field names and dashboard.';
+    $status=$ok?(empty($lead['name'])?'Delivered without a name. Check Name mapping on form #'.(int)$lead['form_id'].'.':'Delivered'):'Failed. Check key, field names and dashboard.';
     if(!$ok&&$attempt<3&&wp_remote_retrieve_response_code($response)!==401){
         $args=[$lead,$attempt+1,$fingerprint];
         if(wp_schedule_single_event(time()+[120,900,3600][$attempt],'ace_mf_retry',$args))$status='Failed. Retry scheduled.';

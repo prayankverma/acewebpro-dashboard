@@ -4,7 +4,7 @@ function leadDay(offset){
  d.setDate(d.getDate()+offset)
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
-const leadFilter={from:leadDay(-29),to:leadDay(0),business:''}
+const leadFilter={from:leadDay(-29),to:leadDay(0),business:'',term:'',folder:'inbox'}
 let leadRequest=0
 function leadRange(){
  const start=new Date(leadFilter.from+'T00:00:00'),end=new Date(leadFilter.to+'T00:00:00')
@@ -20,17 +20,40 @@ function leadOptions(id){
 function leadChart(data){
  const pairs=Object.entries(data.counts).sort((a,b)=>b[1]-a[1])
  const max=Number(pairs[0]?.[1])||1
- return '<section class="ldBox"><div class="ldHead"><h2>Enquiries by company</h2><span>'+data.total+' leads &middot; '+pairs.length+' companies</span></div>'+
+ return '<section class="ldBox"><div class="ldHead"><h2>Enquiries by company</h2><span>'+data.total+' leads &middot; '+pairs.length+(pairs.length===1?' company':' companies')+'</span></div>'+
  (pairs.length?'<div class="ldBars">'+pairs.map(([id,count])=>'<button type="button" data-business-filter="'+esc(id)+'"><span>'+esc(leadName(id))+'</span><i><em style="width:'+100*Number(count)/max+'%"></em></i><b>'+Number(count)+'</b></button>').join('')+'</div>':
  '<p>No enquiries in this period. Check the filters or connect a MetForm website.</p>')+'</section>'
+}
+function leadActions(r){
+ const star=r.important?'Remove important mark':'Mark important'
+ return '<div class="ldActions">'+(r.spam?'':'<button class="ldStar" data-mark="important" aria-pressed="'+r.important+'" title="'+star+'" aria-label="'+star+'">'+(r.important?'&#9733;':'&#9734;')+'</button>')+
+ '<button data-mark="spam">'+(r.spam?'Restore':'Spam')+'</button></div>'
 }
 function leadRow(r){
  const tel=(r.phone||'').replace(/[^0-9+]/g,'')
  const contact=(r.email?'<a href="mailto:'+encodeURIComponent(r.email)+'">'+esc(r.email)+'</a>':'')+
  (tel?'<a href="tel:'+tel+'">'+esc(r.phone)+'</a>':'')
- return '<tr><td><p>'+esc(leadName(r.business))+'</p></td><td>'+esc(r.name||'Name unavailable')+contact+'</td><td>'+
- esc(r.service||r.form)+'<small>'+esc(r.service?r.form:'')+'</small></td><td><details><summary>'+esc((r.message||'View source').slice(0,64))+(r.message.length>64?'...':'')+'</summary>'+
- '<div>'+esc(r.message)+'</div><small>'+esc(r.source)+'</small></details></td><td>'+esc(new Date(r.stamp*1000).toLocaleString())+'</td></tr>'
+ const time=new Date(r.stamp*1000)
+ return '<tr><td><p>'+esc(leadName(r.business))+'</p><small>'+esc(r.form)+'</small></td><td>'+
+ (r.name?'<p>'+esc(r.name)+'</p>':'')+(contact||(!r.name?'&mdash;':''))+'</td><td>'+
+ (r.service?'<p>'+esc(r.service)+'</p>':'')+'<div class="ldSnippet">'+esc(r.message||'No message')+'</div></td><td>'+
+ esc(time.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}))+'<small>'+esc(time.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}))+'</small></td>'+
+ '<td><div class="ldActions"><button data-entry>View entry</button>'+leadActions(r)+'</div></td></tr>'
+}
+function leadDetails(r){
+ const box=document.createElement('dialog')
+ box.className='ldSetup ldEntry'
+ box.setAttribute('aria-label','Form entry')
+ const fields=[['Company',leadName(r.business)],['Form',r.form],['Received',new Date(r.stamp*1000).toLocaleString()],['Name',r.name],['Email',r.email],['Phone',r.phone],['Service',r.service],...Object.entries(r.extra||{}),['Message',r.message],['Source page',r.source]]
+ box.innerHTML='<div class="ldHead"><h2>Form entry</h2><button type="button">Close</button></div><dl>'+fields.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'Not captured')+'</dd>').join('')+'</dl>'
+ document.body.append(box)
+ box.querySelector('button').onclick=()=>box.close()
+ box.onclose=()=>box.remove()
+ box.showModal()
+}
+function leadToolbar(data){
+ return '<div class="ldHead"><div class="ldActions">'+Object.entries({inbox:'Inbox',important:'Important',spam:'Spam'}).map(([key,label])=>'<button data-folder="'+key+'" aria-pressed="'+(leadFilter.folder===key)+'">'+label+' ('+data.tabs[key]+')</button>').join('')+
+ '</div><form id="ldFind"><input type="search" aria-label="Search enquiries" placeholder="Search enquiries" maxlength="120" value="'+esc(leadFilter.term)+'"><button>Search</button></form></div>'
 }
 async function renderLeads(){
  if(!isOwner())return
@@ -45,21 +68,36 @@ async function renderLeads(){
  for(const [selector,key] of [['#ldBusiness','business'],['#ldFrom','from'],['#ldTo','to']]){
   $(selector).onchange=e=>{leadFilter[key]=e.target.value;reload()}
  }
- $('#ldReset').onclick=()=>{Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:''});reload()}
+ $('#ldReset').onclick=()=>{Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:'',term:'',folder:'inbox'});reload()}
  $('#ldRefresh').onclick=()=>renderLeads()
  $('#ldSetup').disabled=true
  if(!(start>0&&end>start)){result.textContent='Choose a valid start and end date.';return}
  try{
   const size=Math.min(100,Number(tableSize())||10)
-  const data=await accountRequest('leadList',{start,end,business:leadFilter.business,page:num,size})
+  const data=await accountRequest('leadList',{start,end,business:leadFilter.business,term:leadFilter.term,folder:leadFilter.folder,page:num,size})
   if(request!==leadRequest||page!==14||!result.isConnected)return
   num=data.page
   const max=Math.max(1,Math.ceil(data.total/size))
-  result.innerHTML=leadChart(data)+'<section class="ldBox"><div class="ldHead"><h2>Lead inbox</h2><span>'+data.connected.length+' websites with keys</span></div>'+
-   '<div class="ldScroll"><table><thead><tr><th>Company</th><th>Contact</th><th>Service / form</th><th>Message</th><th>Received</th></tr></thead><tbody>'+
+  result.innerHTML=leadChart(data)+'<section class="ldBox">'+leadToolbar(data)+
+   '<div class="ldScroll"><table><thead><tr><th>Company</th><th>Contact</th><th>Enquiry</th><th>Received</th><th>Actions</th></tr></thead><tbody>'+
    (data.items.map(leadRow).join('')||'<tr><td colspan="5">No matching leads</td></tr>')+'</tbody></table></div>'+
    tablePager(data.total,size,max,size,'main',num,'leads')+'</section>'
   result.querySelectorAll('[data-business-filter]').forEach(el=>el.onclick=()=>{leadFilter.business=el.dataset.businessFilter;reload()})
+  result.querySelectorAll('[data-folder]').forEach(el=>el.onclick=()=>{leadFilter.folder=el.dataset.folder;reload()})
+  $('#ldFind').onsubmit=e=>{e.preventDefault();leadFilter.term=e.target.querySelector('input').value.trim();reload()}
+  result.querySelectorAll('tbody tr').forEach((tr,i)=>{
+   const item=data.items[i]
+   if(!item)return
+   tr.querySelector('[data-entry]').onclick=()=>leadDetails(item)
+   tr.querySelectorAll('[data-mark]').forEach(button=>button.onclick=async()=>{
+    const field=button.dataset.mark
+    button.disabled=true
+    try{
+     await accountRequest('leadMark',{id:item.id,field,value:!item[field]})
+     if(page===14)renderLeads()
+    }catch(e){notify(e.message);button.disabled=false}
+   })
+  })
   $('#ldSetup').disabled=false
   $('#ldSetup').onclick=()=>leadSetup(data.connected)
  }catch(e){result.textContent=e.message}
@@ -69,10 +107,10 @@ function leadSetup(connected){
  box.className='ldSetup'
  box.setAttribute('aria-label','Connect a MetForm website')
  box.innerHTML='<h2>Connect a MetForm website</h2><p>Install and activate the connector on the company website.</p>'+
- '<a href="acewebpro-metform.zip" download>Download WordPress plugin</a>'+
+ '<a href="acewebpro-metform.zip?v=120" download>Download WordPress plugin</a>'+
  '<label>Company<select>'+leadOptions(leadFilter.business)+'</select></label><p id="ldStatus"></p>'+
  '<div><button class="blue" id="ldCreate">Create key</button> <button id="ldRevoke">Revoke key</button></div>'+
- '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key and enquiry form IDs. Check the field names, save and submit a test enquiry.</p><button id="ldClose">Close</button>'
+ '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key. Choose all current and future forms or selected forms only. Exclude sensitive forms, save and submit a test enquiry. Use custom mapping if any fields are missing.</p><button id="ldClose">Close</button>'
  document.body.append(box)
  const select=box.querySelector('select'),key=box.querySelector('input')
  function display(){

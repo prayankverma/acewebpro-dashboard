@@ -183,7 +183,7 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
-    if (in_array($op,['leadList','leadKey'],true)) {
+    if (in_array($op,['leadList','leadKey','leadMark'],true)) {
         if ($account['me']['role']!=='owner') fail('Owner access required.');
         leadDashboard($p,$op,$b);
     }

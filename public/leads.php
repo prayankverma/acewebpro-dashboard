@@ -27,6 +27,11 @@ function receiveLead(PDO $p,array $b,string $key):void {
     }
     if($data['email']!==''&&!filter_var($data['email'],FILTER_VALIDATE_EMAIL))$data['email']='';
     if(!$data['phone']&&!$data['email']&&!$data['message'])fail('Check contact field mapping');
+    $data['extra']=[];
+    foreach(['City','Company name','Preferred date','Preferred time','Job title','Enquiry type','Budget','Postal code'] as $label){
+        $value=$b['extra'][$label]??'';
+        if(is_string($value)&&trim($value)!=='')$data['extra'][$label]=substr(trim(strip_tags($value)),0,250);
+    }
     $eventId=hash('sha256',$id.'|'.$event);
     $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'ON DUPLICATE KEY UPDATE event_id=event_id':'ON CONFLICT(event_id) DO NOTHING';
     sqlRun($p,"INSERT INTO ace_leads(event_id,business,stamp,payload) VALUES(?,?,?,?) $tail",
@@ -49,19 +54,42 @@ function leadDashboard(PDO $p,string $op,array $b):void {
         $p->commit();
         reply(['key'=>$key]);
     }
+    $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_marks (
+        event_id CHAR(64) PRIMARY KEY, important INT NOT NULL DEFAULT 0, spam INT NOT NULL DEFAULT 0)");
+    if($op==='leadMark'){
+        $event=(string)($b['id']??'');
+        $field=$b['field']??'';
+        if(!in_array($field,['important','spam'],true)||!is_bool($b['value']??null)||
+           !sqlRun($p,'SELECT 1 FROM ace_leads WHERE event_id=?',[$event])->fetchColumn())fail('Invalid lead or mark.');
+        $value=(int)$b['value'];
+        $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?"ON DUPLICATE KEY UPDATE $field=?":"ON CONFLICT(event_id) DO UPDATE SET $field=?";
+        sqlRun($p,"INSERT INTO ace_lead_marks(event_id,$field) VALUES(?,?) $tail",[$event,$value,$value]);
+        reply(['ok'=>true]);
+    }
     $start=(int)($b['start']??0);$end=(int)($b['end']??0);
     if($start<=0||$end<=$start)fail('Check your date range.');
     $args=[$start,$end];
-    $where=' FROM ace_leads WHERE stamp>=? AND stamp<?';
+    $where=' FROM ace_leads l LEFT JOIN ace_lead_marks m ON m.event_id=l.event_id WHERE stamp>=? AND stamp<?';
     if($id!==''){$where.=' AND business=?';$args[]=$id;}
+    $term=trim((string)($b['term']??''));
+    if($term!==''){
+        $where.=" AND LOWER(payload) LIKE LOWER(?) ESCAPE '!'";
+        $args[]='%'.strtr(substr(json_encode($term,JSON_INVALID_UTF8_SUBSTITUTE),1,-1),['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+    }
+    $stats=sqlRun($p,'SELECT COUNT(*) AS n, COALESCE(SUM(spam),0) AS junk, SUM(CASE WHEN important=1 AND spam=0 THEN 1 ELSE 0 END) AS stars'.$where,$args)->fetch(PDO::FETCH_ASSOC);
+    $tabs=['inbox'=>(int)$stats['n']-(int)$stats['junk'],'important'=>(int)$stats['stars'],'spam'=>(int)$stats['junk']];
+    $where.=match($b['folder']??'inbox'){
+        'spam'=>' AND m.spam=1','important'=>' AND m.spam=0 AND m.important=1',
+        default=>' AND COALESCE(m.spam,0)=0'
+    };
     $counts=sqlRun($p,'SELECT business, COUNT(*) AS total'.$where.' GROUP BY business ORDER BY total DESC',$args)->fetchAll(PDO::FETCH_KEY_PAIR);
     $total=array_sum($counts);
     $size=max(1,min(100,(int)($b['size']??10)));
     $page=max(1,min((int)ceil($total/$size),(int)($b['page']??1)));
     $offset=($page-1)*$size;
-    $list=sqlRun($p,'SELECT business, stamp, payload'.$where." ORDER BY stamp DESC,event_id DESC LIMIT $size OFFSET $offset",$args);
+    $list=sqlRun($p,'SELECT l.event_id, business, stamp, payload, m.important, m.spam'.$where." ORDER BY stamp DESC,l.event_id DESC LIMIT $size OFFSET $offset",$args);
     $items=[];
-    foreach($list as $r)$items[]=['business'=>$r['business'],'stamp'=>(int)$r['stamp']]+json_decode($r['payload'],true);
-    reply(['counts'=>(object)$counts,'items'=>$items,'total'=>$total,'page'=>$page,
+    foreach($list as $r)$items[]=['id'=>$r['event_id'],'important'=>(bool)$r['important'],'spam'=>(bool)$r['spam'],'business'=>$r['business'],'stamp'=>(int)$r['stamp']]+json_decode($r['payload'],true);
+    reply(['tabs'=>$tabs,'counts'=>(object)$counts,'items'=>$items,'total'=>$total,'page'=>$page,
         'connected'=>$p->query('SELECT k.business FROM ace_lead_keys k JOIN ace_business b ON b.id=k.business')->fetchAll(PDO::FETCH_COLUMN)]);
 }

@@ -32,8 +32,9 @@ function receiveLead(PDO $p,array $b,string $key):void {
         if(!is_string($value)||trim($value)==='')continue;
         $label=trim(strip_tags((string)$label));
         if($label===''||preg_match('/password|passwd|passcode|secret|token|nonce|captcha|creditcard|cardnumber|payment|cvv|iban|bankaccount|signature|upload|attachment|medical|diagnosis|passport|ssn|^pin$|^otp$/i',preg_replace('/[^a-z0-9]/i','',$label)))continue;
-        $data['extra'][substr($label,0,300)]=trim(strip_tags($value));
+        $data['extra'][substr($label,0,400)]=trim(strip_tags($value));
     }
+    if(($b['form_answers']??false)===true && $data['extra'])$data['form_answers']=true;
     if(!$data['phone']&&!$data['email']&&!$data['message']&&!$data['extra'])fail('Check contact field mapping');
     $payload=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR);
     if(strlen($payload)>65000)fail('Entry too large');

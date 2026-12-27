@@ -56,12 +56,15 @@ function leadDetails(r){
   }).join('')+'</dl></section>'
  }
  const extra=Object.entries(r.extra||{})
+ const mapped=[['Name',r.name],['Mobile',r.phone],['Email',r.email],['Service',r.service],['Message',r.message]]
+ const remaining=mapped.filter(([,v])=>v&&!extra.some(([,answer])=>answer===v))
  box.innerHTML='<div class="ldHead"><h2 id="ldEntryTitle">Form entry</h2><button type="button">Close</button></div>'+
  '<div class="ldEntryBody" tabindex="0">'+
  section('Submission',[['Company',leadName(r.business)],['Form',r.form],['Source plugin',r.plugin],['Received',new Date(r.stamp*1000).toLocaleString()],['Source page',r.source]])+
+ (r.form_answers&&extra.length?section('Form answers ('+extra.length+')',extra)+(remaining.length?section('Other mapped details',remaining):''):
  section('Contact',[['Name',r.name],['Mobile',r.phone],['Email',r.email]])+
  section('Enquiry',[['Service',r.service],['Message',r.message]])+
- (extra.length?section('Additional answers ('+extra.length+')',extra):'<p class="ldMissing">No additional answers were saved for this entry. Check Additional fields in WordPress for future submissions.</p>')+
+ (extra.length?section('Additional answers ('+extra.length+')',extra):'<p class="ldMissing">No additional answers were saved for this entry. Check Additional fields in WordPress for future submissions.</p>'))+
  '</div>'
  document.body.append(box)
  box.querySelector('button').onclick=()=>box.close()
@@ -152,10 +155,10 @@ function leadSetup(connected){
  box.className='ldSetup'
  box.setAttribute('aria-label','Connect a MetForm website')
  box.innerHTML='<h2>Connect a MetForm website</h2><p>Install and activate the connector on the company website.</p>'+
- '<a href="acewebpro-metform.zip?v=150" download>Download WordPress plugin</a>'+
+ '<a href="acewebpro-metform.zip?v=160" download>Download WordPress plugin</a>'+
  '<label>Company<select>'+leadOptions(leadFilter.business)+'</select></label><p id="ldStatus"></p>'+
  '<div><button class="blue" id="ldCreate">Create key</button> <button id="ldRevoke">Revoke key</button></div>'+
- '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key. Choose all current and future forms or selected forms only. Exclude sensitive forms, save and submit a test enquiry. Open Additional fields and select the approved questions for each form. Use Custom mapping for any missing contact fields.</p><button id="ldClose">Close</button>'
+ '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key. Choose all current and future forms or selected forms only. Exclude sensitive forms, save and submit a test enquiry. Enable Automatically capture all supported enquiry fields for the full entry. Use Custom mapping for any missing contact fields.</p><button id="ldClose">Close</button>'
  document.body.append(box)
  const select=box.querySelector('select'),key=box.querySelector('input')
  function display(){

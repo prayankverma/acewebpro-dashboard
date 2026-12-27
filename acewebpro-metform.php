@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -37,6 +37,7 @@ function ace_mf_config(){
     if($c['name']==='full-name,name,your-name,contact-name,customer-name,first-name,fname,given-name'){
         $c['name'].=',applicant-name,candidate-name,client-name,contact-person,first-and-last-name,your-full-name,user-name-full';
     }
+    if(!isset($c['auto_answers']))$c['auto_answers']=empty($c['key']);
     return $c;
 }
 function ace_mf_enabled($id,$c){
@@ -54,20 +55,21 @@ function ace_mf_detect($id){
     $tree=get_post_meta($id,'_elementor_data',true);
     if(is_string($tree))$tree=json_decode($tree,true);
     if(!is_array($tree))return [];
+    $tree=array_reverse($tree);
     $labels=[];
     while($tree){
         $node=array_pop($tree);
         if(!is_array($node))continue;
         if(is_array($node['elements']??null)){
-            foreach($node['elements'] as $child)$tree[]=$child;
+            foreach(array_reverse($node['elements']) as $child)$tree[]=$child;
         }
         $type=$node['widgetType']??'';
-        if(!preg_match('/^mf-(text|name|text-input|first-name|last-name|email|tel|telephone|phone|number|textarea|select|multi-select|checkbox|radio|date|time|url|dropdown|country|address|switch|range|rating|list|date-picker|time-picker)$/',$type))continue;
+        if(!preg_match('/^mf-(text|name|text-input|first-name|last-name|email|tel|telephone|phone|number|textarea|select|multi-select|checkbox|radio|date|time|url|dropdown|country|address|switch|range|rating|list|date-picker|time-picker|terms-and-conditions|acceptance|gdpr-consent|consent|toggle|color-picker|multiple-select|multi-checkbox|yes-no|repeater|star-rating|image-select|input-text|input-email|input-telephone)$/',$type))continue;
         $settings=$node['settings']??[];
         $raw=$settings['mf_input_name']??$type;
         if(!is_string($raw)||$raw===''||ace_mf_sensitive(ace_mf_normalize($raw)))continue;
         $label=$raw;
-        foreach(['mf_input_label','mf_input_placeholder','mf_input_title','label','placeholder'] as $field){
+        foreach(['mf_input_label','mf_label','mf_input_label_text','mf_input_placeholder','mf_input_title','label','placeholder'] as $field){
             $caption=$settings[$field]??'';
             if(!is_string($caption))continue;
             $caption=trim(html_entity_decode(wp_strip_all_tags($caption),ENT_QUOTES,'UTF-8'));
@@ -84,7 +86,22 @@ function ace_mf_detect($id){
 function ace_mf_label_key($label){
     return preg_replace('/^(?:please)?(?:enter|type|provide|select|choose)?(?:your)?/','',ace_mf_normalize($label));
 }
+function ace_mf_answer($value,$depth=0){
+    if($depth>6)return '';
+    if(is_bool($value))return $value?'Yes':'No';
+    if(is_scalar($value))return sanitize_textarea_field((string)$value);
+    if(!is_array($value))return '';
+    $lines=[];
+    foreach($value as $key=>$part){
+        $check=ace_mf_normalize($key);
+        if(ace_mf_sensitive($check)||preg_match('/tmpname|birth|health|socialsecurity|taxid|insurance|^sin$/',$check))continue;
+        $text=ace_mf_answer($part,$depth+1);
+        if($text!=='')$lines[]=(is_numeric($key)?'':sanitize_text_field($key).': ').$text;
+    }
+    return implode("\n",$lines);
+}
 function ace_mf_map($id,$data,$c){
+    $submitted=$data;
     $available=[];
     foreach(['mf-name','mf-full-name','name','full-name'] as $group){
         if(!isset($data[$group])||!is_array($data[$group]))continue;
@@ -157,7 +174,25 @@ function ace_mf_map($id,$data,$c){
         if($lead[$field]!=='')$lead['extra'][$label]=$lead[$field];
         unset($lead[$field]);
     }
-    // Send only extra fields explicitly approved for this form.
+    // Build the entry from the published form schema, never arbitrary request parameters.
+    if(!empty($c['auto_answers'])){
+        $answers=[];
+        foreach($labels as $raw=>$caption){
+            $key=preg_replace('/\[\]$/','',$raw);
+            $value=$submitted[$raw]??$submitted[$key]??$submitted[$key.'[]']??null;
+            $text=ace_mf_answer($value);
+            if($text==='')continue;
+            $label=$caption;
+            for($n=2;isset($answers[$label]);$n++)$label=$caption.' ('.$n.')';
+            $answers[$label]=$text;
+        }
+        if($answers){
+            $lead['extra']=$answers;
+            $lead['form_answers']=true;
+        }
+        return $lead;
+    }
+    // Manual selection for sites that prefer limited capture.
     foreach($c['additional'][$id]??[] as $raw){
         if(isset($used[$raw])||!isset($available[$raw],$labels[$raw]))continue;
         $label=$labels[$raw];
@@ -191,7 +226,8 @@ function ace_mf_settings(){
             echo '<div class="notice notice-error"><p>Incomplete settings or invalid key. No changes saved.</p></div>';
         }else{
             if($key!=='')$c['key']=$key;
-            $c['version']=2;
+            $c['version']=3;
+            $c['auto_answers']=!empty($post['auto_answers']);
             $c['mode']=in_array($post['mode']??'',['all','selected','off'],true)?$post['mode']:'off';
             foreach(ace_mf_fields() as $field=>$default)$c[$field]=sanitize_text_field($post['ace_'.$field]??'');
             foreach($forms as $form){
@@ -221,6 +257,7 @@ function ace_mf_settings(){
         echo '<option value="'.$mode.'" '.selected($c['mode'],$mode,false).'>'.$label.'</option>';
     }
     echo '</select><p>Only send authorised enquiries to workspace.acewebpro.com. Exclude login, payment, medical and other sensitive forms before enabling all forms. Free text can contain private information.</p>';
+    echo '<p><label><input type="checkbox" name="auto_answers" value="1" '.checked($c['auto_answers'],true,false).'> <strong>Automatically capture all supported enquiry fields</strong></label><br>Uses the form labels and order, including new questions. Overrides manual additional field selections. Turn off to select individual questions. Exclude sensitive forms.</p>';
     if(!$forms)echo '<p>No published forms detected. Check that MetForm is active and publish an enquiry form.</p>';
     echo '<table class="widefat striped"><thead><tr><th>Published form</th><th>Coverage</th><th>Field mapping</th></tr></thead><tbody>';
     foreach($forms as $form){
@@ -234,7 +271,7 @@ function ace_mf_settings(){
         foreach(ace_mf_fields() as $field=>$default){
             echo '<p><label>'.esc_html(ace_mf_extras()[$field]??ucfirst($field)).'<br><input name="map['.$id.']['.$field.']" value="'.esc_attr($c['overrides'][$id][$field]??'').'"></label></p>';
         }
-        echo '</details><details><summary>Additional fields</summary><p>Tick the extra answers to include in View Entry and Excel. Mapped answers appear only once. Do not select sensitive information.</p>';
+        echo '</details><details><summary>Additional fields (manual mode)</summary><p>Tick the extra answers to include in View Entry and Excel. Mapped answers appear only once. Do not select sensitive information.</p>';
         $detected=ace_mf_detect($id);
         if($detected)echo '<p><button type="button" class="button ace-mf-toggle">Select all supported fields</button></p>';
         foreach($detected as $raw=>$label){

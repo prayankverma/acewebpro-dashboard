@@ -60,3 +60,19 @@ dialog.ldSetup{position:fixed;inset:0;margin:auto;width:min(440px,94vw);height:f
 .ldScroll th:nth-child(3){width:20%}
 #ldExport{background:#061a37;color:white;border-radius:7px;padding:8px 12px}
 #ldExport:disabled{opacity:.55}
+
+dialog.ldSetup.ldEntry{width:min(740px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;padding:0;overflow:hidden;box-sizing:border-box}
+dialog.ldEntry[open]{display:flex;flex-direction:column}
+.ldEntry .ldHead{padding:14px 20px;background:#061a37;color:white;flex:none}
+.ldEntry .ldHead h2{color:inherit}
+.ldEntryBody{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 20px 18px;scrollbar-gutter:stable}
+.ldEntryBody h3{font-size:14px;color:#1e519f;margin:18px 0 8px}
+.ldEntryBody dl{grid-template-columns:minmax(120px,30%) minmax(0,1fr)}
+.ldEntryBody dt{padding-right:12px}
+.ldEntryBody dd{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.ldEntryBody .ldMissing{color:#66778e;font-size:12px}
+@media(max-width:540px){
+ .ldEntryBody dl{grid-template-columns:minmax(0,1fr)}
+ .ldEntryBody dt{padding:10px 0 2px}
+ .ldEntryBody dd{border:0;padding:0 0 10px}
+}

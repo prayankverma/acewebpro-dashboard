@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -124,7 +124,7 @@ function ace_mf_map($id,$data,$c){
                 if($field==='email'&&!is_email($value))continue;
                 if($field==='name')$nameKey=$key;
                 $used[$candidateKey]=true;
-                $lead[$field]=wp_html_excerpt($value,$field==='message'?5000:250);
+                $lead[$field]=$field==='message'?$value:wp_html_excerpt($value,250);
                 break 2;
             }
         }
@@ -144,7 +144,7 @@ function ace_mf_map($id,$data,$c){
         $value=$available[$raw][1];
         if($field==='email'&&!is_email($value))continue;
         if($field==='name')$nameKey=$matches[$raw];
-        $lead[$field]=wp_html_excerpt($value,$field==='message'?5000:250);
+        $lead[$field]=$field==='message'?$value:wp_html_excerpt($value,250);
         $used[$raw]=true;
     }
     $last=$lead['surname'];
@@ -161,8 +161,9 @@ function ace_mf_map($id,$data,$c){
     foreach($c['additional'][$id]??[] as $raw){
         if(isset($used[$raw])||!isset($available[$raw],$labels[$raw]))continue;
         $label=$labels[$raw];
-        if(isset($lead['extra'][$label]))$label.=' ('.$raw.')';
-        $lead['extra'][$label]=wp_html_excerpt($available[$raw][1],1500);
+        $base=$label;
+        for($i=2;isset($lead['extra'][$label]);$i++)$label=$base.' ('.$i.')';
+        $lead['extra'][$label]=$available[$raw][1];
     }
     return $lead;
 }
@@ -235,6 +236,7 @@ function ace_mf_settings(){
         }
         echo '</details><details><summary>Additional fields</summary><p>Tick the extra answers to include in View Entry and Excel. Mapped answers appear only once. Do not select sensitive information.</p>';
         $detected=ace_mf_detect($id);
+        if($detected)echo '<p><button type="button" class="button ace-mf-toggle">Select all supported fields</button></p>';
         foreach($detected as $raw=>$label){
             $checked=in_array((string)$raw,$c['additional'][$id]??[],true);
             echo '<p><label><input type="checkbox" name="additional['.$id.'][]" value="'.esc_attr($raw).'" '.checked($checked,true,false).'> '.esc_html($label).' <code>'.esc_html($raw).'</code></label></p>';
@@ -249,6 +251,21 @@ function ace_mf_settings(){
     echo '</details><input type="hidden" name="ace_complete" value="1">';
     submit_button('Save settings','primary','ace_mf_save');
     echo '</form></div>';
+    echo '<script>
+    document.querySelectorAll(".ace-mf-toggle").forEach(function(btn){
+        const boxes=Array.from(btn.closest("details").querySelectorAll("input[type=checkbox]"));
+        function updateLabel(){
+            btn.textContent=boxes.some(function(input){return !input.checked;})?"Select all supported fields":"Clear selection";
+        }
+        boxes.forEach(function(input){input.addEventListener("change",updateLabel);});
+        updateLabel();
+        btn.addEventListener("click",function(){
+            const select=boxes.some(function(input){return !input.checked;});
+            boxes.forEach(function(input){input.checked=select;});
+            updateLabel();
+        });
+    });
+    </script>';
 }
 add_action('metform_after_store_form_data',function($form_id,$data){
     $id=(int)$form_id;

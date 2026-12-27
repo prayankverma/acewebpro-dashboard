@@ -20,7 +20,7 @@ function receiveLead(PDO $p,array $b,string $key):void {
     $stamp=(int)($b['stamp']??0);
     if(!is_string($event)||!preg_match('/^[a-f0-9-]{36}$/D',$event)||$stamp<time()-604800||$stamp>time()+300)fail('Invalid event');
     $data=[];
-    foreach(['name'=>200,'email'=>254,'phone'=>60,'message'=>5000,'service'=>250,'form'=>160,'source'=>500] as $field=>$max){
+    foreach(['name'=>200,'email'=>254,'phone'=>60,'message'=>65000,'service'=>250,'form'=>160,'source'=>500] as $field=>$max){
         $v=$b[$field]??'';
         if(!is_string($v))fail('Invalid field');
         $data[$field]=trim(substr(strip_tags($v),0,$max));
@@ -32,7 +32,7 @@ function receiveLead(PDO $p,array $b,string $key):void {
         if(!is_string($value)||trim($value)==='')continue;
         $label=trim(strip_tags((string)$label));
         if($label===''||preg_match('/password|passwd|passcode|secret|token|nonce|captcha|creditcard|cardnumber|payment|cvv|iban|bankaccount|signature|upload|attachment|medical|diagnosis|passport|ssn|^pin$|^otp$/i',preg_replace('/[^a-z0-9]/i','',$label)))continue;
-        $data['extra'][substr($label,0,300)]=substr(trim(strip_tags($value)),0,6000);
+        $data['extra'][substr($label,0,300)]=trim(strip_tags($value));
     }
     if(!$data['phone']&&!$data['email']&&!$data['message']&&!$data['extra'])fail('Check contact field mapping');
     $payload=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR);

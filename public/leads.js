@@ -49,23 +49,20 @@ function leadDetails(r){
   if(v&&typeof v==='object')return Object.entries(v).map(([k,x])=>k+': '+value(x)).join('\n')
   return v==null?'':String(v)
  }
- function section(title,fields){
-  return '<section><h3>'+esc(title)+'</h3><dl>'+fields.map(([k,v])=>{
-   const text=value(v)
-   return '<dt>'+esc(k)+'</dt><dd>'+(text.trim()?esc(text):'<span class="ldMissing">Not captured</span>')+'</dd>'
-  }).join('')+'</dl></section>'
- }
  const extra=Object.entries(r.extra||{})
- const mapped=[['Name',r.name],['Mobile',r.phone],['Email',r.email],['Service',r.service],['Message',r.message]]
- const remaining=mapped.filter(([,v])=>v&&!extra.some(([,answer])=>answer===v))
+ const mapped=[['Full Name',r.name],['Email',r.email],['Phone',r.phone],['Service',r.service],['Message',r.message]]
+ const company=extra.filter(([k])=>/^company( name)?$/i.test(k))
+ const other=extra.filter(([k])=>!/^company( name)?$/i.test(k))
+ const fields=r.form_answers&&extra.length
+  ? [...extra,...mapped.filter(([k,v])=>v&&!extra.some(([label,x])=>x===v||label.toLowerCase()===k.toLowerCase()||(k==='Full Name'&&/^(first|last) name$/i.test(label))))]
+  : [mapped[0],...company,...mapped.slice(1,4),...other,mapped[4]]
+ const answers=fields.map(([label,v])=>{
+  const text=value(v).trim()
+  if(!text||/^(?:enter (?:your )?(?:(?:full |company )?name|(?:phone|mobile)(?: number)?|email(?: address)?)|tell us about roles, number of workers, location etc)$/i.test(text))return ''
+  return '<dt>'+esc(label)+'</dt><dd>'+esc(text)+'</dd>'
+ }).join('')
  box.innerHTML='<div class="ldHead"><h2 id="ldEntryTitle">Form entry</h2><button type="button">Close</button></div>'+
- '<div class="ldEntryBody" tabindex="0">'+
- section('Submission',[['Company',leadName(r.business)],['Form',r.form],['Source plugin',r.plugin],['Received',new Date(r.stamp*1000).toLocaleString()],['Source page',r.source]])+
- (r.form_answers&&extra.length?section('Form answers ('+extra.length+')',extra)+(remaining.length?section('Other mapped details',remaining):''):
- section('Contact',[['Name',r.name],['Mobile',r.phone],['Email',r.email]])+
- section('Enquiry',[['Service',r.service],['Message',r.message]])+
- (extra.length?section('Additional answers ('+extra.length+')',extra):'<p class="ldMissing">No additional answers were saved for this entry. Check Additional fields in WordPress for future submissions.</p>'))+
- '</div>'
+ '<div class="ldEntryBody" tabindex="0">'+(answers?'<section><dl>'+answers+'</dl></section>':'<p>No answers were saved for this entry.</p>')+'</div>'
  document.body.append(box)
  box.querySelector('button').onclick=()=>box.close()
  box.onclose=()=>box.remove()

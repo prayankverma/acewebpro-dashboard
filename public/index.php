@@ -1,6 +1,13 @@
 <?php
 declare(strict_types=1);
 ini_set('display_errors', '0');
+// Use a separate URL from cached static copies of the dashboard bundle.
+if (isset($_GET['dashboardScript'])) {
+    header('Content-Type: application/javascript; charset=utf-8');
+    header('Cache-Control: no-cache, must-revalidate');
+    readfile(__DIR__ . '/app.js');
+    exit;
+}
 // Hostinger publishes public/ alone. Keep configuration outside public_html.
 $splitLayout = basename(dirname(__DIR__)) === 'public_html';
 $hostStorage = dirname(__DIR__, $splitLayout ? 2 : 3) . '/ace_private/';
@@ -122,6 +129,8 @@ if (!isset($_GET['api'])) {
         $version = substr(hash_file('sha256', __DIR__ . '/' . $asset), 0, 12);
         $shell = preg_replace('/href="' . preg_quote($asset, '/') . '(?:\?[^"]*)?"/', 'href="' . $asset . '?v=' . $version . '"', $shell);
     }
+    $scriptVersion = substr(hash_file('sha256', __DIR__ . '/app.js'), 0, 12);
+    $shell = preg_replace('/src="app\.js(?:\?[^"]*)?"/', 'src="index.php?dashboardScript=' . $scriptVersion . '"', $shell);
     echo $shell;
     exit;
 }

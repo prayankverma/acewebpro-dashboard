@@ -197,7 +197,7 @@ function render(){
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  $('#search').hidden=page===14
  if(page===4){renderGBP();return}
@@ -224,7 +224,7 @@ function render(){
  nets.map(n=>p(n+'_status')),
  [copy('gPhone'),link(d.gWeb),esc(d.city||d.gAddress),p('gmb'),d.rating?'★ '+esc(d.rating):'—'],
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),esc(scResult(r)),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
- return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
+ return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(account?.me.role==='viewer'?'View':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1||([2,3,4].includes(page)&&account?.me.role!=='viewer')?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
  $('#panel').innerHTML=(page===7?hostPanel():page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +btn('Reorder','gridOrder')+btn('Filters','filters')+(page===11?'':btn('Import','import'))+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
 
@@ -249,7 +249,7 @@ function compare(){
 }
 function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+(domainLabel(k))),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
 function trackerScope(){
- if(!draft?.rev)return null
+ if(!draft)return null
  if(page===9)return {tab:4,keys:[]}
  if(page===5&&tab===6)return {tab:6,keys:['host','hostDate']}
  if(page===2||(page===5&&tab===1))return {tab:1,keys:['url','site','tech','ssl','sslDate','backupDate','webDate','webNotes']}
@@ -260,6 +260,7 @@ function trackerScope(){
 function show(){
  const scope=trackerScope()
  if(scope)tab=scope.tab
+ if([2,3,4].includes(page)&&!scope)return
  const viewer=account?.me.role==='viewer'
  let d=draft.data,group=i=>'<h3>'+groups[i][0]+'</h3><div class=fields>'+Object.keys(groups[i][1]).filter(k=>!scope||scope.keys.includes(k)).map(field).join('')+'</div>';
  const socialFields=()=>nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(groups.findIndex(([title])=>title===n))+link(d[n+'_url'])+'</details>').join('')
@@ -303,7 +304,7 @@ function valid(d,keys){
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
-function go(i){page=i;num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();if(i===4)syncGBP()}
+function go(i){page=Number(i);num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();if(i===4)syncGBP()}
 async function copy(v){try{await navigator.clipboard.writeText(v);notify('Copied')}catch{prompt('Copy details',v)}}
 document.onclick=async e=>{
  document.querySelectorAll('.portfolio #panel details[open]').forEach(el=>{if(!el.contains(e.target))el.open=false})
@@ -368,12 +369,12 @@ document.onclick=async e=>{
  case 'prev':num=Math.max(1,num-1);render();break;
  case 'next':num++;render();break;
  case 'view':if(page===5&&+k===12){gaPick.company=id;gaPick.filter='all';go(12);break}if(page===7||(page===5&&+k===7)){domainForm(r,'primary');break}draft=structuredClone(r);tab=+k;show();break;
- case 'tab':tab=+id;show();break;
+ case 'tab':if(trackerScope())break;tab=+id;show();break;
  case 'close':drawer.close();break;
  case 'copy':copy(r.data[k]);break;
  case 'contact':copy((tab===3?['gName',...contacts]:['name','phone','email','website','address']).map(x=>draft.data[x]).filter(Boolean).join('\n'));break;
  case 'ack':draft.data.ack=String(Math.max(...draft.log.map(x=>x[3])));e.target.textContent='Reviewed · Save changes';break;
- case 'delete':if(confirm('Delete '+r.data.name+' and its full history permanently?'))save([drawer.open?draft:r],'delete');break;
+ case 'delete':if([2,3,4,5,7,9,11,12,13,14].includes(page))break;if(confirm('Delete '+r.data.name+' and its full history permanently?'))save([drawer.open?draft:r],'delete');break;
  case 'chooseLogo':if(!draft.processingLogo)$('#logoFile').click();break;
  case 'removeLogo':if(!draft.processingLogo){draft.logo='';draft.logoChanged=true;refreshLogo()}break;
  case 'save':if(draft.processingLogo||busy){notify('Please wait for the current operation.');break}try{
@@ -405,7 +406,7 @@ $('#file').onchange=async e=>{try{let items=await importBook(e.target.files[0]);
 $('#menu').onclick=()=>document.body.classList.toggle('fold');
 $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page===6)go(0);else render()};
 $('#bell').onclick=()=>go(5);
-$('#add').onclick=()=>{if(page===7)return domainForm();draft=newRow();tab=0;show()};
+$('#add').onclick=()=>{if([2,3,4].includes(page))return;if(page===7)return domainForm();draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
 if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{
  if(!ok)return

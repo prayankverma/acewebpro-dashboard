@@ -14,6 +14,27 @@ function speedRing(value,label){
 const speedViews=new Map()
 const speedView=r=>speedViews.get(r.id)||'mobile'
 const speedAudit=r=>speedItem(r)[speedView(r)]||{}
+function speedSummary(){
+ const issues=[]
+ for(const r of rows){
+  const item=speedItem(r)
+  if(!item.origin)continue
+  for(const device of speedDevices){
+   const audit=item[device]
+   if(Number.isInteger(audit?.score)&&audit.score<80)issues.push({r,device,audit,origin:item.origin})
+  }
+ }
+ if(!issues.length)return ''
+ issues.sort((a,b)=>a.audit.score-b.audit.score)
+ return '<section class="psiFixes"><div class="psiFixTitle"><strong>Recommended fixes ('+issues.length+')</strong><span>Performance below 80 &middot; Lowest scores first</span></div>'+
+ '<div class="psiFixScroll" tabindex="0" role="region" aria-label="Recommended fixes"><table aria-label="Performance scores below 80"><thead><tr>'+
+ '<th scope="col">Company</th><th scope="col">Device</th><th scope="col" aria-sort="ascending">Score</th><th scope="col">Report</th></tr></thead><tbody>'+
+ issues.map(({r,device,audit,origin})=>{
+  return '<tr><td><p class="psiCompany">'+esc(r.data.name)+'</p></td><td>'+(device==='mobile'?'Mobile':'Desktop')+'</td>'+
+   '<td><b data-band="'+speedBand(audit.score)+'">'+audit.score+'</b>'+(audit.error?'<small>Last saved</small>':'')+'</td>'+
+   '<td><a target="_blank" rel="noopener noreferrer" href="https://pagespeed.web.dev/analysis?url='+encodeURIComponent(origin)+'&amp;form_factor='+device+'">Full report &#8599;</a></td></tr>'
+ }).join('')+'</tbody></table></div></section>'
+}
 function speedBusiness(r){
  const item=speedItem(r),device=speedView(r),audit=speedAudit(r),name=esc(r.data.name),testing=item.origin&&speedCurrent===item.origin
  const shot=audit.preview?'<img loading="lazy" alt="'+device+' homepage preview" src="index.php?api&amp;psiPreview='+encodeURIComponent(r.id)+'&amp;device='+device+'&amp;t='+audit.checked+'">':'<span>Preview unavailable</span>'
@@ -57,7 +78,7 @@ function renderSpeed(){
  const select=(key,label,options)=>'<select aria-label="'+label+'" data-psi="'+key+'">'+Object.entries(options).map(([v,text])=>'<option value="'+v+'" '+(speedPick[key]===v?'selected':'')+'>'+text+'</option>').join('')+'</select>'
  $('#subtitle').textContent=rows.length+' websites · Mobile and desktop performance'
  $('#panel').innerHTML='<div class="psiPage"><div class="psiTop"><span id="psiProgress" role="status">'+speedProgress()+'</span>'+
- (speedCanRun()?'<button id="psiAll" '+(speedBusy?'disabled':'')+'>↻ Retest all</button>':'')+'</div><div class="psiToolbar"><strong>Website results</strong>'+
+ (speedCanRun()?'<button id="psiAll" '+(speedBusy?'disabled':'')+'>↻ Retest all</button>':'')+'</div><div id="psiSummary">'+speedSummary()+'</div><div class="psiToolbar"><strong>Website results</strong>'+
  '<input type="search" id="psiSearch" aria-label="Search websites" placeholder="Search websites…" value="'+esc($('#search').value)+'">'+
  select('status','Performance',{all:'All scores',good:'Good',fair:'Needs improvement',poor:'Poor',none:'Not scored',error:'Test failed'})+
  select('sort','Sort websites',{default:'Sort by score',low:'Lowest first',high:'Highest first',name:'Company A–Z'})+'</div><div id="psiList">'+speedList()+'</div></div>'
@@ -69,7 +90,8 @@ function renderSpeed(){
  queueMicrotask(()=>runSpeed())
 }
 function updateSpeed(){
- if(page!==13||!$('#psiList'))return
+ if(page!==13||!$('#psiSummary'))return
+ $('#psiSummary').innerHTML=speedSummary()
  $('#psiProgress').innerHTML=speedProgress()
  if($('#psiAll'))$('#psiAll').disabled=speedBusy
  $('#psiList').innerHTML=speedList()

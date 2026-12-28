@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.6.0
+ * Version: 1.7.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -51,6 +51,75 @@ function ace_mf_normalize($name){
 function ace_mf_sensitive($key){
     return preg_match('/password|passwd|passcode|secret|token|nonce|captcha|creditcard|cardnumber|payment|cvv|cvc|iban|bankaccount|signature|upload|attachment|file|medical|diagnosis|passport|ssn|^pin$|^otp$/',$key);
 }
+// Repair the schema before MetForm renders and registers its controls.
+function ace_mf_unique_names($tree){
+    $used=[];$groups=[];$changed=0;
+    $walk=function($nodes)use(&$walk,&$used,&$groups){
+        foreach($nodes as $node){
+            if(!is_object($node))continue;
+            $type=$node->widgetType??'';
+            $name=$node->settings->mf_input_name??$type;
+            if(is_string($name)&&$name!==''){
+                $used[$name]=true;
+                if(in_array($type,['mf-text','mf-textarea','mf-email','mf-telephone','mf-number','mf-url'],true)
+                    &&preg_match('/^[a-zA-Z][a-zA-Z0-9_-]*$/D',$name)){
+                    $groups[$name][]=$node;
+                }
+            }
+            if(is_array($node->elements??null))$walk($node->elements);
+        }
+    };
+    $walk($tree);
+    foreach($groups as $name=>$nodes){
+        if(count($nodes)<2)continue;
+        foreach(array_slice($nodes,1) as $node){
+            $suffix=sanitize_key($node->id??'')?:'field';
+            $base=$name.'-ace-'.$suffix;
+            $key=$base;
+            for($i=2;isset($used[$key]);$i++)$key=$base.'-'.$i;
+            if(!is_object($node->settings??null)){
+                if(!empty($node->settings))continue;
+                $node->settings=new stdClass();
+            }
+            $node->settings->mf_input_name=$key;
+            $used[$key]=true;
+            $changed++;
+        }
+    }
+    return $changed;
+}
+
+function ace_mf_repair($id,$c){
+    static $busy=false;
+    if($busy||empty($c['repair_names'])||empty($c['auto_answers'])||!ace_mf_enabled($id,$c)
+        ||get_post_type($id)!=='metform-form'||get_post_status($id)!=='publish'||!current_user_can('edit_post',$id))return 0;
+    $raw=get_post_meta($id,'_elementor_data',true);
+    if(!is_string($raw)||!is_array($tree=json_decode($raw)))return 0;
+    $count=ace_mf_unique_names($tree);
+    if(!$count)return 0;
+    $json=wp_json_encode($tree,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+    if(!$json)return -1;
+    $busy=true;
+    try{
+        if(!update_post_meta($id,'_ace_mf_before_repair',wp_slash($raw))
+            &&get_post_meta($id,'_ace_mf_before_repair',true)!==$raw)return -1;
+        if(!update_post_meta($id,'_elementor_data',wp_slash($json),$raw))return -1;
+        delete_post_meta($id,'_elementor_element_cache');
+        clean_post_cache($id);
+        return $count;
+    }finally{$busy=false;}
+}
+
+function ace_mf_check_saved_form($meta_id,$id,$key){
+    if($key!=='_elementor_data'||get_post_type($id)!=='metform-form')return;
+    ace_mf_repair((int)$id,ace_mf_config());
+}
+add_action('updated_post_meta','ace_mf_check_saved_form',20,3);
+add_action('added_post_meta','ace_mf_check_saved_form',20,3);
+add_action('transition_post_status',function($new,$old,$post){
+    if($new==='publish'&&$old!=='publish'&&$post->post_type==='metform-form')ace_mf_repair((int)$post->ID,ace_mf_config());
+},20,3);
+
 function ace_mf_detect($id){
     $tree=get_post_meta($id,'_elementor_data',true);
     if(is_string($tree))$tree=json_decode($tree,true);
@@ -228,6 +297,7 @@ function ace_mf_settings(){
             if($key!=='')$c['key']=$key;
             $c['version']=3;
             $c['auto_answers']=!empty($post['auto_answers']);
+            $c['repair_names']=$c['auto_answers']&&!empty($post['repair_names']);
             $c['mode']=in_array($post['mode']??'',['all','selected','off'],true)?$post['mode']:'off';
             foreach(ace_mf_fields() as $field=>$default)$c[$field]=sanitize_text_field($post['ace_'.$field]??'');
             foreach($forms as $form){
@@ -246,6 +316,15 @@ function ace_mf_settings(){
                 }
             }
             update_option('ace_mf_config',$c,false);
+            if($c['repair_names']){
+                $total=0;
+                foreach($forms as $form){
+                    $result=ace_mf_repair((int)$form->ID,$c);
+                    if($result<0)echo '<div class="notice notice-error"><p>Could not repair form #'.(int)$form->ID.'</p></div>';
+                    else $total+=$result;
+                }
+                echo '<div class="notice notice-info"><p>Duplicate fields renamed: '.$total.'. Purge page caches and test changed forms.</p></div>';
+            }
             echo '<div class="notice notice-success"><p>Settings saved.</p></div>';
         }
     }
@@ -258,6 +337,7 @@ function ace_mf_settings(){
     }
     echo '</select><p>Only send authorised enquiries to workspace.acewebpro.com. Exclude login, payment, medical and other sensitive forms before enabling all forms. Free text can contain private information.</p>';
     echo '<p><label><input type="checkbox" name="auto_answers" value="1" '.checked($c['auto_answers'],true,false).'> <strong>Automatically capture all supported enquiry fields</strong></label><br>Uses the form labels and order, including new questions. Overrides manual additional field selections. Turn off to select individual questions. Exclude sensitive forms.</p>';
+    echo '<p><label><input type="checkbox" name="repair_names" value="1" '.checked(!empty($c['repair_names']),true,false).'> <strong>Repair duplicate field names automatically</strong></label><br>Requires automatic capture. Saving changes enabled published forms and checks future saves. Later duplicate text, textarea, email, telephone, number and URL inputs receive unique names. Review custom mail tags, conditional rules and integrations. The latest pre-repair layout is saved in _ace_mf_before_repair. Disabling stops future repairs and keeps existing changes.</p>';
     if(!$forms)echo '<p>No published forms detected. Check that MetForm is active and publish an enquiry form.</p>';
     echo '<table class="widefat striped"><thead><tr><th>Published form</th><th>Coverage</th><th>Field mapping</th></tr></thead><tbody>';
     foreach($forms as $form){

@@ -76,7 +76,7 @@ function reminders(r){
  let d=gbpDisplay(r),list=[],push=(text,target,level='amber')=>list.push({r,text,target,level});
  for(let [k,title] of [['domainDate','Domain'],['hostDate','Hosting'],['sslDate','SSL']]){
  let days=(Date.parse(expiry(d,k))-Date.parse(today()))/day;
- if(days<=pref.days)push(title+(days<0?' expired ':' expires ')+expiry(d,k),1,days<=0?'red':'amber')}
+ if(days<=pref.days)push(title+(days<0?' expired ':' expires ')+expiry(d,k),k==='hostDate'?6:k==='domainDate'?7:1,days<=0?'red':'amber')}
  for(const item of domainRows(r).slice(1)){
  const days=(Date.parse(item.end)-Date.parse(today()))/day
  if(days<=pref.days)list.push({r,text:item.name+(days<0?' expired ':' expires ')+item.end,domainKey:item.key,level:days<=0?'red':'amber'})
@@ -89,8 +89,8 @@ function reminders(r){
  let missing=nets.filter(n=>!d[n+'_status']||d[n+'_status']==='Missing');
 
  if(missing.length)push('Review social profiles · '+missing.join(', '),2);
- if(d.ga!=='Connected')push('GA4 · '+(d.ga||'Missing'),1);
- if(d.gsc!=='Verified')push('Search Console · '+(d.gsc||'Pending'),1);
+ if(d.ga!=='Connected')push('GA4 · '+(d.ga||'Missing'),12);
+ if(d.gsc!=='Verified')push('Search Console · '+(d.gsc||'Pending'),5);
  return list
 }
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
@@ -248,29 +248,58 @@ function compare(){
  for(let [a,b] of pairs)drawer.querySelector('[data-field="'+b+'"]').classList.toggle('flag',diff(d,a,b))
 }
 function historyTable(log){return log.length?table(['Field','Previous value','Current value','Updated on'],log.map(([k,a,b,t])=>[esc((k.includes('_')?k.split('_')[0]+' · ':'')+(domainLabel(k))),esc(a||'—'),esc(b||'—'),date(t)])):'<p>No changes recorded.</p>'}
+function trackerScope(){
+ if(!draft?.rev)return null
+ if(page===9)return {tab:4,keys:[]}
+ if(page===5&&tab===6)return {tab:6,keys:['host','hostDate']}
+ if(page===2||(page===5&&tab===1))return {tab:1,keys:['url','site','tech','ssl','sslDate','backupDate','webDate','webNotes']}
+ if(page===3||(page===5&&tab===2))return {tab:2,keys:nets.flatMap(n=>Object.keys(groups.find(([title])=>title===n)[1]))}
+ if(page===4||(page===5&&tab===3))return {tab:3,keys:[7,8,9].flatMap(i=>Object.keys(groups[i][1])).concat('ack')}
+ return null
+}
 function show(){
- let d=draft.data,group=i=>'<h3>'+groups[i][0]+'</h3><div class=fields>'+Object.keys(groups[i][1]).map(field).join('')+'</div>';
+ const scope=trackerScope()
+ if(scope)tab=scope.tab
+ const viewer=account?.me.role==='viewer'
+ let d=draft.data,group=i=>'<h3>'+groups[i][0]+'</h3><div class=fields>'+Object.keys(groups[i][1]).filter(k=>!scope||scope.keys.includes(k)).map(field).join('')+'</div>';
+ const socialFields=()=>nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(groups.findIndex(([title])=>title===n))+link(d[n+'_url'])+'</details>').join('')
+ const gmbFields=()=>gbpDetails(draft)+'<details open><summary>Compare Contact Details</summary><p>These are your saved records. Edits here do not publish changes to Google.</p><div id=comparison></div></details>'+btn('Copy Google contact','contact','link')+link(d.maps)+' '+link(d.gWeb)+' '+link(d.booking)+group(7)+group(8)+'<h3>Contact details change history</h3>'+historyTable(draft.log.filter(x=>contacts.includes(x[0])))+(!viewer&&changed(draft)?btn('Mark changes reviewed','ack'):'')+group(9)
+ if(scope){
+  const readOnly=viewer||scope.tab===4
+  const body=tab===6?'<h3>Hosting details</h3><div class=fields>'+scope.keys.map(field).join('')+'</div>':scope.tab===1?group(1)+link(d.url)
+   :scope.tab===2?'<h3>Social media profiles</h3>'+socialFields()
+   :scope.tab===3?gmbFields()
+   :'<h3>Change history</h3>'+historyTable(draft.log)
+  drawer.innerHTML='<header>'+businessLogo(draft)+'<h2>'+esc(d.name)+'</h2><span></span>'+btn('&times;','close')+'</header>'+
+   '<div class="pad">'+body+'</div><div class="row bottom"><span></span>'+
+   (readOnly?btn('Close','close'):btn('Cancel','close')+btn('Save changes','save','blue'))+'</div>'
+  if(readOnly)drawer.querySelectorAll('[data-field]').forEach(x=>x.disabled=true)
+  if(!drawer.open)drawer.showModal()
+  drawer.scrollTop=0
+  if(scope.tab===3)compare()
+  return
+ }
  if(tab===5){
   const report='<a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Open Google Search Console ↗</a><p>Google Search Console updates these values during sync.</p><div class=fields>'+field('gsc')+'<div><small>CTR</small><p>'+(searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%')+'</p></div></div>'+group(10)
-  const back=page===11?'':btn('Back to business','tab:0')
+  const back=page===11||page===5?'':btn('Back to business','tab:0')
   drawer.innerHTML='<header>'+businessLogo(draft)+'<h2>'+esc(d.name||'Search Console')+'</h2><span></span>'+btn('&times;','close')+'</header><div class="pad">'+report+'</div><div class="row bottom">'+back+'<span></span>'+btn('Close','close','blue')+'</div>'
   if(!drawer.open)drawer.showModal()
   drawer.scrollTop=0
   return
  }
- drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header><div class=tabs>'+['Business','Website','Social media','GMB','History','Search Console'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div><div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
+ drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header>'+(scope?'':'<div class=tabs>'+['Business','Website','Social media','GMB','History','Search Console'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div>')+'<div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
  [logoControls()+group(0)+link(d.website)+btn('Copy contact details','contact','link'),(matched(d)?'<p>Hostinger expiry · '+esc(matched(d).expiry||'Unavailable')+' · Manual date below</p>':'')+group(1)+link(d.url),
- nets.map((n,i)=>'<details '+(!i?'open':'')+'><summary>'+n+' · '+esc(d[n+'_status']||'Not recorded')+'</summary>'+group(groups.findIndex(([title])=>title===n))+link(d[n+'_url'])+'</details>').join(''),
- gbpDetails(draft)+'<details open><summary>Compare Contact Details</summary><p>These are your saved records. Edits here do not publish changes to Google.</p><div id=comparison></div></details>'+btn('Copy Google contact','contact','link')+link(d.maps)+' '+link(d.gWeb)+' '+link(d.booking)+group(7)+group(8)+'<h3>Contact details change history</h3>'+historyTable(draft.log.filter(x=>contacts.includes(x[0])))+(changed(draft)?btn('Mark changes reviewed','ack'):'')+group(9),
- '<h3>Change history</h3>'+historyTable(draft.log)][tab]+'</div><div class="row bottom">'+(draft.rev?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+btn('Cancel','close')+btn('Save changes','save','blue')+'</div>';
+ socialFields(),
+ gmbFields(),
+ '<h3>Change history</h3>'+historyTable(draft.log)][tab]+'</div><div class="row bottom">'+(draft.rev&&!scope&&!viewer?btn('Delete','delete:'+draft.id,'red'):'')+'<span></span>'+(viewer?btn('Close','close'):btn('Cancel','close')+btn('Save changes','save','blue'))+'</div>';
  if(account?.me.role==='viewer')drawer.querySelectorAll('[data-field]').forEach(x=>x.disabled=true);
  if(!drawer.open)drawer.showModal();drawer.scrollTop=0;if(tab===3)compare()
 }
-function valid(d){
+function valid(d,keys){
  if(!d.name.trim())throw Error('Enter the business name on the Business tab.');
 
  for(let [k,v] of Object.entries(d)){
- if(scManaged.has(k)||['task','dueDate','stage'].includes(k))continue;
+ if((keys&&!keys.includes(k))||scManaged.has(k)||['task','dueDate','stage'].includes(k))continue;
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
@@ -338,7 +367,7 @@ document.onclick=async e=>{
  case 'clear':go(page);break;
  case 'prev':num=Math.max(1,num-1);render();break;
  case 'next':num++;render();break;
- case 'view':draft=structuredClone(r);tab=+k;show();break;
+ case 'view':if(page===5&&+k===12){gaPick.company=id;gaPick.filter='all';go(12);break}if(page===7||(page===5&&+k===7)){domainForm(r,'primary');break}draft=structuredClone(r);tab=+k;show();break;
  case 'tab':tab=+id;show();break;
  case 'close':drawer.close();break;
  case 'copy':copy(r.data[k]);break;
@@ -347,7 +376,17 @@ document.onclick=async e=>{
  case 'delete':if(confirm('Delete '+r.data.name+' and its full history permanently?'))save([drawer.open?draft:r],'delete');break;
  case 'chooseLogo':if(!draft.processingLogo)$('#logoFile').click();break;
  case 'removeLogo':if(!draft.processingLogo){draft.logo='';draft.logoChanged=true;refreshLogo()}break;
- case 'save':if(draft.processingLogo||busy){notify('Please wait for the current operation.');break}try{valid(draft.data);save([draft])}catch(err){notify(err.message)}break;
+ case 'save':if(draft.processingLogo||busy){notify('Please wait for the current operation.');break}try{
+  const scope=trackerScope()
+  if(scope){
+   const original=rows.find(row=>row.id===draft.id)
+   if(!original||original.rev!==draft.rev)throw Error('Record changed. Reopen the tracker.')
+   const next=structuredClone(original)
+   for(const key of scope.keys)if(Object.hasOwn(draft.data,key))next.data[key]=draft.data[key]
+   valid(next.data,scope.keys)
+   save([next])
+  }else{valid(draft.data);save([draft])}
+ }catch(err){notify(err.message)}break;
  case 'export':try{await exportBook()}catch(err){notify(err.message)}break;
  case 'import':$('#file').click();break;
  }}

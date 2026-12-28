@@ -45,15 +45,19 @@ function signForm(mode='password',message=''){
 }
 function newPass(){return '<label>New password<input type=password name=newPassword minlength=12 maxlength=72 autocomplete=new-password required placeholder="At least 12 characters"></label><label>Confirm password<input type=password name=repeat required autocomplete=new-password></label>'}
 
+const accountForm=(op,title,content,action)=>`<form class="people" data-op="${op}"><h2>${title}</h2>${content}<button class=blue>${action}</button></form>`
+function smtpSettings(){
+ if(!isOwner()||!account.owner)return ""
+ const {mail,me}=account
+ return accountForm('smtp','Notification email (SMTP)','<p>notification@workspace.acewebpro.com · SMTP over TLS, port 465</p><p>'+(mail?'Configured. Replace only when rotating the mailbox password.':'Connect the mailbox to enable OTP, account recovery and notifications.')+'</p><label>Mailbox password<input name=secret type=password autocomplete=new-password required></label><p>A test email will be sent to '+esc(me.email)+' before saving.</p>','Send test and save')
+}
 function usersPage(){
- const {members,owner,mail,me}=account
+ const {members,owner,mail}=account
  const fields='<label>Full name<input name=name maxlength=100 required></label><label>Email address<input name=email type=email maxlength=190 required></label>'
- const form=(op,title,content,action)=>`<form class="people" data-op="${op}"><h2>${title}</h2>${content}<button class=blue>${action}</button></form>`
- if(!owner)return form('claim','Register your administrator account','<p>Choose your email carefully. It will receive reset codes. Your current admin password will stop working once saved.</p><div class=fields>'+fields+'<label>Current admin password<input type=password name=password required autocomplete=current-password></label>'+newPass()+'</div>','Register owner')
- const smtp=form('smtp','Notification email','<p>notification@workspace.acewebpro.com · SMTP over TLS, port 465</p><p>'+(mail?'Configured. Replace only when rotating the mailbox password.':'Connect the mailbox to enable OTP, account recovery and notifications.')+'</p><label>Mailbox password<input name=secret type=password autocomplete=new-password required></label><p>A test email will be sent to '+esc(me.email)+' before saving.</p>','Send test and save')
- const add=form('addUser','Add user','<p>All members can view and export all businesses. Editors can also add and edit records. Only you can delete records and manage access.</p><div class=fields>'+fields+'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label></div><p>Users sign in by email OTP or set their first password using Forgot password. Adding a user sends no email.</p>','Add user')
+ if(!owner)return accountForm('claim','Register your administrator account','<p>Choose your email carefully. It will receive reset codes. Your current admin password will stop working once saved.</p><div class=fields>'+fields+'<label>Current admin password<input type=password name=password required autocomplete=current-password></label>'+newPass()+'</div>','Register owner')
+ const add=accountForm('addUser','Add user','<p>All members can view and export all businesses. Editors can also add and edit records. Only you can delete records and manage access.</p><div class=fields>'+fields+'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label></div><p>Users sign in by email OTP or set their first password using Forgot password. Adding a user sends no email.</p>','Add user')
  const list=table(['User','Email','Access','Status','Last login','Actions'],members.map((u,i)=>[esc(u.display_name),esc(u.email),esc(u.level_name),+u.enabled?'Active':'Disabled',+u.last_login?date(u.last_login*1000):'—',btn('Edit','editUser:'+i,'link')+(u.level_name==='owner'?'You':(+u.enabled?btn('Notify','notice:'+i,'link'):'')+btn(+u.enabled?'Disable':'Enable','toggle:'+i,'link'))]))
- return '<div class=peopleGrid>'+smtp+(mail?add:'')+'</div><div class=pad><h2>Team members ('+members.length+')</h2></div>'+list
+ return (mail?add:'<div class=pad>Connect the notification mailbox in '+btn('Settings','go:6','link')+' to add users.</div>')+'<div class=pad><h2>Team members ('+members.length+')</h2></div>'+list
 }
 function messageForm(i){
  const u=account.members[i]

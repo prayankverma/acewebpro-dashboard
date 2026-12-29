@@ -26,7 +26,7 @@
  .scDash .scRow{grid-template-columns:minmax(0,1fr);gap:3px}
  .scDash .scRow em{justify-self:start;max-width:100%;white-space:normal}
 }
-.scDash em{display:inline-block;font-style:normal;font-size:12px;color:var(--tone,#52627a);background:var(--bg,#eff3fa);border-radius:6px;padding:4px 8px;font-weight:600;white-space:nowrap;flex:none}
+.scDash em{display:inline-block;font-style:normal;font-size:12px;color:var(--tone,#000);background:var(--bg,#eff3fa);border-radius:6px;padding:4px 8px;font-weight:600;white-space:nowrap;flex:none}
 .scControls,.scLegend{flex-wrap:wrap;justify-content:flex-start}
 .scControls select{background:white;border:1px solid #cdd7e6;border-radius:8px;width:auto;max-width:100%;min-height:39px;color:var(--ink);padding:7px 30px 7px 12px}
 .scMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -35,8 +35,8 @@
 .scCard svg{position:absolute;right:10px;top:12px;width:30%;max-height:35px}
 .scCharts{grid-template-columns:1.8fr 1fr}
 .scCharts svg{width:100%;display:block;margin:18px auto}
-.scCharts text{font-size:13px;fill:#52627a}
-.scLegend{font-size:12px;color:#40536e}
+.scCharts text{font-size:13px;fill:#000}
+.scLegend{font-size:12px;color:#000}
 .scLegend span:before{content:"";display:inline-block;width:22px;border-top:3px solid var(--blue);margin:0 6px 3px 0}
 .scLegend span+span:before{border-top:dashed 3px #8899b4}
 .scDevices{min-height:185px;height:85%;justify-content:space-evenly;flex-wrap:wrap;padding-top:10px}

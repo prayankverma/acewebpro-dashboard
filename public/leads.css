@@ -9,7 +9,7 @@
 .ldBox,.ldSetup{background:white;border-radius:12px;border:1px solid #dde5f0;overflow:hidden;margin-bottom:16px}
 .ldHead{padding:15px 18px;align-items:center;justify-content:space-between}
 .ldHead h2,.ldSetup h2{margin:0;font-size:16px}
-.ldHead span,.ldBox small{color:#526781;font-size:12px}
+.ldHead span,.ldBox small{color:#000;font-size:12px}
 .ldBox>p{padding:8px 18px 22px}
 .ldBars{max-height:245px;overflow:auto;padding:0 18px 12px}
 .ldBars button{display:grid;grid-template-columns:minmax(120px,24%) 1fr 46px;gap:12px;align-items:center;text-align:left;padding:7px 0;border:0;background:white;font:inherit;color:inherit;width:100%;white-space:normal;overflow-wrap:anywhere}
@@ -49,17 +49,17 @@ dialog.ldSetup{position:fixed;inset:0;margin:auto;width:min(440px,94vw);height:f
 .ldEntry .ldHead{padding:0 0 12px}
 .ldEntry dl{display:grid;grid-template-columns:105px 1fr;gap:0;margin:0}
 .ldEntry dt,.ldEntry dd{padding:10px 0;border-top:1px solid #e3eaf3;margin:0;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
-.ldEntry dt{color:#526781;font-weight:600}
+.ldEntry dt{color:#000;font-weight:600}
 .ldEntry dd{white-space:pre-wrap}
 .ldBars button i{position:static;display:block;width:100%;margin:0;height:12px;border-radius:6px}
 
 .ldScroll .ldContact{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 6px;align-items:baseline;margin-top:3px}
-.ldContact>span{color:#526781;font-size:12px}
+.ldContact>span{color:#000;font-size:12px}
 .ldContact a{color:#164e96;overflow-wrap:anywhere}
 
 
 #ldExport{background:#061a37;color:white;border-radius:7px;padding:8px 12px}
-#ldExport:disabled{opacity:.55}
+#ldExport:disabled{opacity:1;border-style:dashed;cursor:not-allowed}
 
 dialog.ldSetup.ldEntry{width:min(740px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;padding:0;overflow:hidden;box-sizing:border-box}
 dialog.ldEntry[open]{display:flex;flex-direction:column}
@@ -70,7 +70,7 @@ dialog.ldEntry[open]{display:flex;flex-direction:column}
 .ldEntryBody dl{grid-template-columns:minmax(120px,30%) minmax(0,1fr)}
 .ldEntryBody dt{padding-right:12px}
 .ldEntryBody dd{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
-.ldEntryBody .ldMissing{color:#66778e;font-size:12px}
+.ldEntryBody .ldMissing{color:#000;font-size:12px}
 @media(max-width:540px){
  .ldEntryBody dl{grid-template-columns:minmax(0,1fr)}
  .ldEntryBody dt{padding:10px 0 2px}
@@ -79,7 +79,7 @@ dialog.ldEntry[open]{display:flex;flex-direction:column}
 
 .ldControls label:has(#ldForm){flex:1 1 210px}
 .ldControls #ldForm{width:100%;text-overflow:ellipsis}
-.ldEntryBody .ldOrigin{margin:16px 0;color:#526781;overflow-wrap:anywhere}
+.ldEntryBody .ldOrigin{margin:16px 0;color:#000;overflow-wrap:anywhere}
 .ldEntry .ldHead h2{overflow-wrap:anywhere;min-width:0}
 
 /* Enquiry inbox */
@@ -88,7 +88,7 @@ dialog.ldEntry[open]{display:flex;flex-direction:column}
 .ldPage .ldControls{background:#fff;border:1px solid #dde5f0;border-radius:12px;padding:14px 16px}
 .ldTop button{background:white;border:1px solid #d4deeb;border-radius:7px;color:#061a37;font-weight:600;min-height:37px;padding:8px 16px}
 #ldRefresh:disabled{color:#1859bd;cursor:progress}
-.ldPage .ldTabs button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:11px 8px;font:inherit;font-weight:600;color:#425878}
+.ldPage .ldTabs button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:11px 8px;font:inherit;font-weight:600;color:#000}
 .ldTabs b{display:inline-block;padding:2px 7px;margin-left:4px;background:#edf1f7;border-radius:20px;font-size:12px}
 .ldPage .ldTabs [aria-pressed=true]{color:#1556cf;border-color:#1556cf}
 .ldTabs [aria-pressed=true] b{background:#1556cf;color:white}

@@ -4,7 +4,7 @@
 table thead th{background:#061a37;color:#fff}
 .gridScroll th{padding:0 12px;z-index:3}
 .gridScroll .gridSort{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;background:none;border:0;padding:13px 0;font:inherit;color:inherit}
-.gridSort span{color:#adbed6;font-size:15px}
+.gridSort span{color:#fff;font-size:15px}
 .gridScroll .gridSort:focus-visible{outline:2px solid white;outline-offset:-2px}
 .gridScroll th[aria-sort] span{color:inherit}
 .gridScroll tbody tr{background:white}
@@ -18,7 +18,7 @@ table thead th{background:#061a37;color:#fff}
 .gridScroll [data-a^="delete:"]{color:#b03546}
 .gridScroll select{cursor:pointer}
 #panel .bottom{padding:12px 16px}
-#panel .bottom button:disabled,#gridOrder button:disabled{opacity:.42;cursor:default}
+#panel .bottom button:disabled,#gridOrder button:disabled{opacity:1;border-style:dashed;cursor:default}
 #panel [data-a="gridOrder"]{background:#eef4ff;border-color:#d4e2ff;color:#244fb9}
 #gridOrder{width:min(450px,95vw);height:auto;max-height:90dvh;margin:auto;padding:20px;border:none;border-radius:16px;color:#162b47;box-shadow:0 20px 60px #12254833}
 #gridOrder[open]{display:flex;flex-direction:column;gap:13px}
@@ -27,7 +27,7 @@ table thead th{background:#061a37;color:#fff}
 #gridOrder ol{list-style:none;overflow:auto;min-height:0;margin:0;padding:0;overscroll-behavior:contain}
 #gridOrder li,.gridModes,.gridFoot{display:flex;align-items:center;gap:7px}
 #gridOrder li{padding:8px 4px;border-bottom:1px solid #e5ebf4;cursor:grab;font-size:13px}
-#gridOrder li span{color:#7587a2;font-size:20px}
+#gridOrder li span{color:#000;font-size:20px}
 #gridOrder strong{display:block;flex:1;min-width:0;height:auto;margin:0;font:inherit;font-weight:700;line-height:1.4;letter-spacing:normal;overflow-wrap:anywhere}
 #gridOrder button{padding:8px 10px}
 #gridOrder li button{font-size:16px;min-width:34px}
@@ -102,7 +102,7 @@ table thead th{background:#061a37;color:#fff}
 #drawer .smPages.bottom{position:static;padding:12px 0}
 .smPages{max-width:100%;white-space:normal}
 .smPages label{white-space:nowrap}
-.smPages button:disabled{cursor:default;opacity:.42}
+.smPages button:disabled{cursor:default;opacity:1;border-style:dashed}
 .smPages form{margin:0}
 
 @media(max-width:900px){.smPages>span{flex-basis:100%}}

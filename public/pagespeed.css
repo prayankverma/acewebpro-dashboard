@@ -3,9 +3,9 @@
 .psiPage [data-band=good]{--ink:#08794c;--ring:#0cbe76;--tint:#edfbf3}
 .psiPage [data-band=fair]{--ink:#aa5800;--ring:#f8a52a;--tint:#fff8eb}
 .psiPage [data-band=poor]{--ink:#bb263d;--ring:#f04759;--tint:#fff1f3}
-.psiPage [data-band=none]{--ink:#687c97;--ring:#d8e1ed;--tint:#f7f9fc}
+.psiPage [data-band=none]{--ink:#000;--ring:#d8e1ed;--tint:#f7f9fc}
 .psiFixes,.psiBusiness,.psiPage .smPages{border:1px solid var(--edge);border-radius:13px;background:white;box-shadow:0 2px 6px #10294608}
-.psiHeading>span,#psiProgress,.psiShot span{font-size:12px;color:#526781;font-weight:400}
+.psiHeading>span,#psiProgress,.psiShot span{font-size:12px;color:#000;font-weight:400}
 .psiMetric{display:grid;justify-items:center;align-content:center;gap:7px;text-align:center;font-size:12px;font-weight:600}
 .psiRing{--diameter:50px;--stroke:4px;display:grid;place-items:center;width:var(--diameter);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--ring) var(--score),var(--tint) 0);color:var(--ink)}
 .psiRing b{display:grid;place-items:center;width:calc(100% - 2 * var(--stroke));aspect-ratio:1;border-radius:50%;background:var(--tint);font-size:calc(var(--diameter)*.31);font-weight:600;font-variant-numeric:tabular-nums}
@@ -14,7 +14,7 @@
 .psiTop,.psiFoot,.psiToolbar{flex-wrap:wrap}
 .psiTop{justify-content:space-between;margin-bottom:12px}
 .psiPage button,.psiPage select,.psiPage input{font:inherit;color:inherit;background:white;border:1px solid #ced9e8;border-radius:7px;padding:8px 12px;min-width:0}
-.psiPage button:disabled{opacity:.55;cursor:wait}
+.psiPage button:disabled{opacity:1;border-style:dashed;cursor:wait}
 .psiPage button[aria-pressed=true],.psiPage button[aria-current=page],#psiAll{background:var(--navy);color:white;border-color:var(--navy)}
 .psiGrid,.psiScores{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .psiToolbar{margin:20px 0 14px}
@@ -39,7 +39,7 @@
 .psiScores{gap:4px;align-items:start}
 .psiMetric{font-size:clamp(10px,1.95cqw,13px);font-weight:500}
 .psiRing{--diameter:clamp(44px,13cqw,82px);--stroke:clamp(3px,1cqw,6px)}
-.psiFoot{border-top:1px solid var(--edge);padding:10px 0;font-size:12px;color:#465b74}
+.psiFoot{border-top:1px solid var(--edge);padding:10px 0;font-size:12px;color:#000}
 .psiDelta{color:var(--ink);font-weight:600}
 .psiActions{margin-left:auto;font-weight:600}
 .psiActions button{padding:5px 10px}
@@ -58,7 +58,7 @@
 .psiFixes{overflow:hidden}
 .psiFixTitle{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:13px 16px}
 .psiFixTitle strong{font-size:15px}
-.psiFixTitle span,.psiFixes small{color:#526781;font-size:12px}
+.psiFixTitle span,.psiFixes small{color:#000;font-size:12px}
 .psiFixScroll{max-height:310px;overflow:auto}
 .psiFixes table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;table-layout:auto}
 .psiFixes th,.psiFixes td{padding:10px 14px;line-height:1.45;font-size:13px;text-align:left;white-space:normal;vertical-align:middle}
@@ -68,10 +68,10 @@
 .psiFixes tr:nth-child(even) td{background:#f7f9fc}
 .psiFixes td:first-child{width:21%;overflow-wrap:anywhere}
 .psiFixes th:last-child,.psiFixes td:last-child{white-space:nowrap;text-align:right}
-.psiFixes td:nth-child(2){white-space:nowrap;color:#435770}
+.psiFixes td:nth-child(2){white-space:nowrap;color:#000}
 .psiFixes td b{display:inline-block;background:var(--tint);color:var(--ink);border-radius:7px;padding:4px 10px}
 .psiFixes small{display:block}
 .psiFixes a,.psiAdvice summary{color:#1855a5;cursor:pointer;font-size:12px;font-weight:600}
-.psiAdvice{width:46%;color:#344960}
+.psiAdvice{width:46%;color:#000}
 .psiAdvice details{padding-top:3px}
 .psiAdvice details div{margin-top:5px}

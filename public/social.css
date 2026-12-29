@@ -2,7 +2,7 @@
 .smMetric svg{width:31px;height:31px;color:#1656d9}
 .smMetric:nth-child(2) svg{color:#07964b}
 .smMetric:nth-child(3) svg{color:#d88500}
-.smMetric:nth-child(4) svg{color:#65748b}
+.smMetric:nth-child(4) svg{color:#000}
 .smMetric b{display:block;font-size:26px;line-height:1.2}
 .smTools{display:flex;align-items:center;gap:10px;padding:16px;flex-wrap:wrap}
 .smTools label{display:flex;align-items:center;gap:6px;font-weight:500}

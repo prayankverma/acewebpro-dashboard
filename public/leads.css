@@ -76,3 +76,8 @@ dialog.ldEntry[open]{display:flex;flex-direction:column}
  .ldEntryBody dt{padding:10px 0 2px}
  .ldEntryBody dd{border:0;padding:0 0 10px}
 }
+
+.ldControls label:has(#ldForm){flex:1 1 210px}
+.ldControls #ldForm{width:100%;text-overflow:ellipsis}
+.ldEntryBody .ldOrigin{margin:16px 0;color:#526781;overflow-wrap:anywhere}
+.ldEntry .ldHead h2{overflow-wrap:anywhere;min-width:0}

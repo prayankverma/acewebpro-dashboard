@@ -80,6 +80,17 @@ function leadDashboard(PDO $p,string $op,array $b):void {
     $args=[$start,$end];
     $where=' FROM ace_leads l LEFT JOIN ace_lead_marks m ON m.event_id=l.event_id WHERE stamp>=? AND stamp<?';
     if($id!==''){$where.=' AND business=?';$args[]=$id;}
+    // Scope identical form names and IDs to their own company.
+    $formExpr=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+        ? "JSON_UNQUOTE(JSON_EXTRACT(l.payload,'$.form'))"
+        : "json_extract(l.payload,'$.form')";
+    $forms=sqlRun($p,"SELECT DISTINCT l.business, $formExpr AS form_name".$where." ORDER BY form_name",$args)->fetchAll(PDO::FETCH_ASSOC);
+    $form=(string)($b['form']??'');
+    if($form!==''){
+        if($id==='')fail('Select a company for this form.');
+        $where.=" AND $formExpr=?";
+        $args[]=$form;
+    }
     $term=trim((string)($b['term']??''));
     if($term!==''){
         $where.=" AND LOWER(payload) LIKE LOWER(?) ESCAPE '!'";
@@ -99,6 +110,6 @@ function leadDashboard(PDO $p,string $op,array $b):void {
     $list=sqlRun($p,'SELECT l.event_id, business, stamp, payload, m.important, m.spam'.$where." ORDER BY stamp DESC,l.event_id DESC LIMIT $size OFFSET $offset",$args);
     $items=[];
     foreach($list as $r)$items[]=['id'=>$r['event_id'],'important'=>(bool)$r['important'],'spam'=>(bool)$r['spam'],'business'=>$r['business'],'stamp'=>(int)$r['stamp']]+json_decode($r['payload'],true);
-    reply(['tabs'=>$tabs,'counts'=>(object)$counts,'items'=>$items,'total'=>$total,'page'=>$page,
+    reply(['forms'=>$forms,'tabs'=>$tabs,'counts'=>(object)$counts,'items'=>$items,'total'=>$total,'page'=>$page,
         'connected'=>$p->query('SELECT k.business FROM ace_lead_keys k JOIN ace_business b ON b.id=k.business')->fetchAll(PDO::FETCH_COLUMN)]);
 }

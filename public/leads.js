@@ -4,7 +4,7 @@ function leadDay(offset){
  d.setDate(d.getDate()+offset)
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
-const leadFilter={from:leadDay(-29),to:leadDay(0),business:'',term:'',folder:'inbox'}
+const leadFilter={from:leadDay(-29),to:leadDay(0),business:'',form:'',term:'',folder:'inbox'}
 let leadRequest=0
 function leadRange(){
  const start=new Date(leadFilter.from+'T00:00:00'),end=new Date(leadFilter.to+'T00:00:00')
@@ -22,33 +22,19 @@ function leadChart(data){
  const max=Number(pairs[0]?.[1])||1
  return '<section class="ldBox"><div class="ldHead"><h2>Enquiries by company</h2><span>'+data.total+' leads &middot; '+pairs.length+(pairs.length===1?' company':' companies')+'</span></div>'+
  (pairs.length?'<div class="ldBars">'+pairs.map(([id,count])=>'<button type="button" data-business-filter="'+esc(id)+'"><span>'+esc(leadName(id))+'</span><i><em style="width:'+100*Number(count)/max+'%"></em></i><b>'+Number(count)+'</b></button>').join('')+'</div>':
- '<p>No enquiries in this period. Check the filters or connect a MetForm website.</p>')+'</section>'
+ '<p>No enquiries in this period. Check the filters or open Settings → Integrations to connect a MetForm website.</p>')+'</section>'
 }
 function leadActions(r){
  const star=r.important?'Remove important mark':'Mark important'
  return '<div class="ldActions">'+(r.spam?'':'<button class="ldStar" data-mark="important" aria-pressed="'+r.important+'" title="'+star+'" aria-label="'+star+'">'+(r.important?'&#9733;':'&#9734;')+'</button>')+
  '<button data-mark="spam">'+(r.spam?'Restore':'Spam')+'</button></div>'
 }
-function leadRow(r){
- const tel=(r.phone||'').replace(/[^0-9+]/g,'')
- const contact='<div class="ldContact"><span>Mobile:</span>'+(tel?'<a href="tel:'+tel+'">'+esc(r.phone)+'</a>':'<span>&mdash;</span>')+
- '<span>Email:</span>'+(r.email?'<a href="mailto:'+encodeURIComponent(r.email)+'">'+esc(r.email)+'</a>':'<span>&mdash;</span>')+'</div>'
- const time=new Date(r.stamp*1000)
- return '<tr><td><p>'+esc(leadName(r.business))+'</p><small>'+esc(r.form)+'</small></td><td>'+
- (r.name?'<p>'+esc(r.name)+'</p>':'')+contact+'</td><td>'+
- (r.service?'<p>'+esc(r.service)+'</p>':'')+'<div class="ldSnippet">'+esc(r.message||'No message')+'</div></td><td>'+
- esc(time.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}))+'<small>'+esc(time.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}))+'</small></td>'+
- '<td><div class="ldActions"><button data-entry>View entry</button>'+leadActions(r)+'</div></td></tr>'
-}
-function leadDetails(r){
- const box=document.createElement('dialog')
- box.className='ldSetup ldEntry'
- box.setAttribute('aria-labelledby','ldEntryTitle')
- function value(v){
-  if(Array.isArray(v))return v.map(value).join('\n')
-  if(v&&typeof v==='object')return Object.entries(v).map(([k,x])=>k+': '+value(x)).join('\n')
+function leadValue(v){
+  if(Array.isArray(v))return v.map(leadValue).join('\n')
+  if(v&&typeof v==='object')return Object.entries(v).map(([k,x])=>k+': '+leadValue(x)).join('\n')
   return v==null?'':String(v)
  }
+function leadAnswers(r){
  const extra=Object.entries(r.extra||{})
  const mapped=[['Full Name',r.name],['Email',r.email],['Phone',r.phone],['Service',r.service],['Message',r.message]]
  const company=extra.filter(([k])=>/^company( name)?$/i.test(k))
@@ -56,13 +42,32 @@ function leadDetails(r){
  const fields=r.form_answers&&extra.length
   ? [...extra,...mapped.filter(([k,v])=>v&&!extra.some(([label,x])=>x===v||label.toLowerCase()===k.toLowerCase()||(k==='Full Name'&&/^(first|last) name$/i.test(label))))]
   : [mapped[0],...company,...mapped.slice(1,4),...other,mapped[4]]
- const answers=fields.map(([label,v])=>{
-  const text=value(v).trim()
-  if(!text||/^(?:enter (?:your )?(?:(?:full |company )?name|(?:phone|mobile)(?: number)?|email(?: address)?)|tell us about roles, number of workers, location etc)$/i.test(text))return ''
+ return fields.map(([label,v])=>[label,leadValue(v).trim()]).filter(([,v])=>v&&(r.form_answers||!/^(?:enter (?:your )?(?:(?:full |company )?name|(?:phone|mobile)(?: number)?|email(?: address)?)|tell us about roles, number of workers, location etc)$/i.test(v)))
+}
+function leadRow(r){
+ const answers=leadAnswers(r)
+ const preview=answers.filter(([,v])=>![r.name,r.email,r.phone,r.service].includes(v))
+ const snippet=r.message||preview.slice(0,2).map(([k,v])=>k+': '+v).join(' · ')||r.form||'View entry'
+ const tel=(r.phone||'').replace(/[^0-9+]/g,'')
+ const contact='<div class="ldContact"><span>Mobile:</span>'+(tel?'<a href="tel:'+tel+'">'+esc(r.phone)+'</a>':'<span>&mdash;</span>')+
+ '<span>Email:</span>'+(r.email?'<a href="mailto:'+encodeURIComponent(r.email)+'">'+esc(r.email)+'</a>':'<span>&mdash;</span>')+'</div>'
+ const time=new Date(r.stamp*1000)
+ return '<tr><td><p>'+esc(leadName(r.business))+'</p><small>'+esc(r.form)+'</small></td><td>'+
+ (r.name?'<p>'+esc(r.name)+'</p>':'')+contact+'</td><td>'+
+ (r.service?'<p>'+esc(r.service)+'</p>':'')+'<div class="ldSnippet">'+esc(snippet)+'</div></td><td>'+
+ esc(time.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}))+'<small>'+esc(time.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}))+'</small></td>'+
+ '<td><div class="ldActions"><button data-entry>View entry</button>'+leadActions(r)+'</div></td></tr>'
+}
+function leadDetails(r){
+ const box=document.createElement('dialog')
+ box.className='ldSetup ldEntry'
+ box.setAttribute('aria-labelledby','ldEntryTitle')
+ const fields=leadAnswers(r)
+ const answers=fields.map(([label,text])=>{
   return '<dt>'+esc(label)+'</dt><dd>'+esc(text)+'</dd>'
  }).join('')
- box.innerHTML='<div class="ldHead"><h2 id="ldEntryTitle">Form entry</h2><button type="button">Close</button></div>'+
- '<div class="ldEntryBody" tabindex="0">'+(answers?'<section><dl>'+answers+'</dl></section>':'<p>No answers were saved for this entry.</p>')+'</div>'
+ box.innerHTML='<div class="ldHead"><h2 id="ldEntryTitle">' +esc(r.form||'Form entry')+'</h2><button type="button">Close</button></div>'+
+ '<div class="ldEntryBody" tabindex="0"><p class="ldOrigin">'+esc(leadName(r.business))+' &middot; '+esc(date(r.stamp*1000))+'</p>'+(answers?'<section><dl>'+answers+'</dl></section>':'<p>No answers were saved for this entry.</p>')+'</div>'
  document.body.append(box)
  box.querySelector('button').onclick=()=>box.close()
  box.onclose=()=>box.remove()
@@ -104,28 +109,39 @@ async function renderLeads(){
  const request=++leadRequest, panel=$('#panel')
  const {start,end}=leadRange()
  panel.innerHTML='<div class="ldPage"><div class="ldControls"><label>Company<select id="ldBusiness"><option value="">All companies</option>'+leadOptions(leadFilter.business)+'</select></label>'+
+ '<label>Form<select id="ldForm" disabled><option>All forms</option></select></label>'+
  '<label>From<input type="date" id="ldFrom" value="'+esc(leadFilter.from)+'"></label><label>Through<input type="date" id="ldTo" value="'+esc(leadFilter.to)+'"></label>'+
  '<button id="ldReset">Last 30 days</button><button id="ldRefresh">Refresh</button></div>'+
  '<div id="ldResult" aria-live="polite">Loading enquiries...</div></div>'
  const result=$('#ldResult')
  function reload(){num=1;renderLeads()}
  for(const [selector,key] of [['#ldBusiness','business'],['#ldFrom','from'],['#ldTo','to']]){
-  $(selector).onchange=e=>{leadFilter[key]=e.target.value;reload()}
+  $(selector).onchange=e=>{leadFilter[key]=e.target.value;leadFilter.form='';reload()}
  }
- $('#ldReset').onclick=()=>{Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:'',term:'',folder:'inbox'});reload()}
+ $('#ldReset').onclick=()=>{Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:'',form:'',term:'',folder:'inbox'});reload()}
  $('#ldRefresh').onclick=()=>renderLeads()
  if(!(start>0&&end>start)){result.textContent='Choose a valid start and end date.';return}
  try{
   const size=Math.min(100,Number(tableSize())||10)
-  const data=await accountRequest('leadList',{start,end,business:leadFilter.business,term:leadFilter.term,folder:leadFilter.folder,page:num,size})
+  const data=await accountRequest('leadList',{start,end,business:leadFilter.business,form:leadFilter.form,term:leadFilter.term,folder:leadFilter.folder,page:num,size})
   if(request!==leadRequest||page!==14||!result.isConnected)return
+  const forms=(data.forms||[]).filter(x=>x.form_name)
+  const select=$('#ldForm')
+  select.innerHTML='<option value="">All forms</option>'+forms.map((x,i)=>'<option value="'+i+'" '+(leadFilter.form===x.form_name&&leadFilter.business===x.business?'selected':'')+'>'+esc((leadFilter.business?'':leadName(x.business)+' · ')+x.form_name)+'</option>').join('')
+  select.disabled=!forms.length
+  select.onchange=()=>{
+   const item=select.value===''?null:forms[Number(select.value)]
+   leadFilter.form=item?.form_name||''
+   if(item)leadFilter.business=item.business
+   reload()
+  }
   num=data.page
   const max=Math.max(1,Math.ceil(data.total/size))
   result.innerHTML=leadChart(data)+'<section class="ldBox">'+leadToolbar(data)+
    '<div class="ldScroll"><table><thead><tr><th>Company</th><th>Contact</th><th>Enquiry</th><th>Received</th><th>Actions</th></tr></thead><tbody>'+
    (data.items.map(leadRow).join('')||'<tr><td colspan="5">No matching leads</td></tr>')+'</tbody></table></div>'+
    tablePager(data.total,size,max,size,'main',num,'leads')+'</section>'
-  result.querySelectorAll('[data-business-filter]').forEach(el=>el.onclick=()=>{leadFilter.business=el.dataset.businessFilter;reload()})
+  result.querySelectorAll('[data-business-filter]').forEach(el=>el.onclick=()=>{leadFilter.business=el.dataset.businessFilter;leadFilter.form='';reload()})
   result.querySelectorAll('[data-folder]').forEach(el=>el.onclick=()=>{leadFilter.folder=el.dataset.folder;reload()})
   $('#ldExport').onclick=e=>exportLeads(e.currentTarget,data.total)
   $('#ldFind').onsubmit=e=>{e.preventDefault();leadFilter.term=e.target.querySelector('input').value.trim();reload()}

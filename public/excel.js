@@ -1,6 +1,40 @@
 const ns='http://schemas.openxmlformats.org/',rel=ns+'officeDocument/2006/relationships',sheetNS=ns+'spreadsheetml/2006/main';
 function columns(){return ['ID','Revision',...groups.flatMap(([title,fields])=>Object.values(fields).map(label=>title+' / '+label))]}
 function letters(i){return (i>=26?letters(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26)}
+function sectionWorkbook(grid){
+ if(!grid||grid.section!==page||!grid.list.length)throw Error('No matching records to export.')
+ const {list,headers,columns}=grid
+ if(page===1||page===4){
+  // Keep business profiles and saved GMB details separate.
+  return reportData(list.map(item=>item.r),[page===1?0:3]).data
+ }
+ if(page===3){
+  const {order,matches}=grid.social
+  const keys=order.flatMap(n=>Object.keys(groups.find(([title])=>title===n)[1]).map(k=>[n,k]))
+  return [['Company',...keys.map(([n,k])=>n+' / '+labels[k])],
+   ...list.map(({r})=>[r.data.name,...keys.map(([n,k])=>matches(r.data,n)?r.data[k]??'':'')])]
+ }
+ if(![0,2,5,7,9,11].includes(page))throw Error('Open a tracker to export its records.')
+ const order=[0,...columns]
+ const pick=values=>order.map(i=>values[i]??'')
+ return [pick(headers),...list.map(item=>{
+  const values=gridValues(item)
+  if(page===5||page===9){
+   const i=page===5?2:4
+   values[i]=values[i]?date(values[i]):''
+  }
+  if(page===7){
+   const days=Math.round((Date.parse(item.end)-Date.parse(today()))/day)
+   values[4]=Number.isFinite(days)?(days<0?-days+' days overdue':days===0?'Today':days+' days'):''
+  }
+  if(page===11&&values[8]!=null)values[8]=values[8].toFixed(2)+'%'
+  return pick(values)
+ })]
+}
+async function exportSection(){
+ const title=pages[page]
+ return downloadWorkbook(title,'Ace-'+title.replaceAll(' ','-')+'-'+today()+'.xlsx',sectionWorkbook(activeGrid))
+}
 async function exportBook(){
  let headers=columns(),values=[headers,...rows.map(r=>[r.id,r.rev,...Object.keys(labels).map(k=>r.data[k])])];
  return downloadWorkbook('Businesses','Ace-businesses-'+today()+'.xlsx',values)

@@ -389,7 +389,7 @@ document.onclick=async e=>{
    save([next])
   }else{valid(draft.data);save([draft])}
  }catch(err){notify(err.message)}break;
- case 'export':try{await exportBook()}catch(err){notify(err.message)}break;
+ case 'export':try{await exportSection()}catch(err){notify(err.message)}break;
  case 'import':$('#file').click();break;
  }}
 drawer.oninput=e=>{let k=e.target.dataset.field;if(k){draft.data[k]=e.target.value;if(tab===3)compare()}};

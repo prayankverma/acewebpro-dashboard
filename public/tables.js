@@ -48,7 +48,7 @@ function gridLayout(heads,list){
  return delta*sort.dir
  })
  }
- return {heads,headers,columns,index,sort}
+ return {heads,headers,columns,index,sort,list,section:page}
 }
 function gridTable({columns,headers,index,sort},body){
  const order=[0,...columns]

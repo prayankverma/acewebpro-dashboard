@@ -46,6 +46,7 @@ function renderSocial(choice=tableSize()){
  selected.some(n=>matches(d,n))).map(r=>({r}))
  activeGrid=gridLayout(nets,list)
  const order=activeGrid.columns.map(i=>nets[i-1]).filter(n=>selected.includes(n))
+ activeGrid.social={order,matches}
  const size=choice==='all'?Math.max(1,list.length):choice
  const max=Math.max(1,Math.ceil(list.length/size))
  num=Math.min(num,max)

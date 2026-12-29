@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.9.0
+ * Version: 1.9.1
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -283,8 +283,24 @@ function ace_mf_map($id,$data,$c){
         if($lead[$field]!=='')$lead['extra'][$label]=$lead[$field];
         unset($lead[$field]);
     }
-    // Build the entry from the published form schema, never arbitrary request parameters.
+    // Keep published labels. Some MetForm builders omit individual controls
+    // from Elementor data. Only fill known scalar enquiry keys in automatic mode.
     if(!empty($c['auto_answers'])){
+        $standard=[
+            'mf-full-name'=>'Full Name','mf-firstname'=>'First Name','mf-lastname'=>'Last Name',
+            'mf-company'=>'Company','mf-company-name'=>'Company Name','mf-email'=>'Email',
+            'mf-telephone'=>'Phone','mf-phone'=>'Phone','mf-service'=>'Service','mf-textarea'=>'Message'
+        ];
+        $ordered=[];
+        $missing=false;
+        foreach($submitted as $raw=>$value){
+            if(isset($labels[$raw]))$ordered[$raw]=$labels[$raw];
+            elseif(isset($standard[$raw])&&is_scalar($value)&&trim((string)$value)!==''){
+                $ordered[$raw]=$standard[$raw];
+                $missing=true;
+            }
+        }
+        if($missing)$labels=$ordered+$labels;
         $answers=[];
         foreach($labels as $raw=>$caption){
             $key=preg_replace('/\[\]$/','',$raw);
@@ -296,6 +312,9 @@ function ace_mf_map($id,$data,$c){
             $answers[$label]=$text;
         }
         if($answers){
+            foreach($lead['extra']??[] as $caption=>$text){
+                if(!in_array($text,$answers,true)&&!isset($answers[$caption]))$answers[$caption]=$text;
+            }
             $lead['extra']=$answers;
             $lead['form_answers']=true;
         }

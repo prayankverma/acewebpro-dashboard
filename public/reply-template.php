@@ -63,7 +63,7 @@ function replyMarkup(array $brand,string $body):string {
     $name=$e($brand['business']);
     $website=replyLink($d['url']??'')?:replyLink($d['website']??'');
     $logo=$brand['logo']?'<img src="cid:business-logo" width="150" alt="'.$name.'" style="display:block;margin:auto;max-width:100%;height:auto">':$name;
-    $cta=$website?'<a href="'.$e($website).'" style="display:inline-block;background-color:'.$color.';padding:13px 24px;border-radius:7px;color:#fff;font:bold 16px Arial;text-decoration:none">Visit our website &rarr;</a>':'';
+    $cta=$website?'<a href="'.$e($website).'" style="display:inline-block;background-color:'.$color.';padding:9px 16px;border-radius:6px;color:#fff;font:bold 14px/20px Arial,sans-serif;text-decoration:none">Visit our website &rarr;</a>':'';
     $links='';
     $platforms=['Facebook'=>['facebook.com','fb.com'],'Instagram'=>['instagram.com'],'LinkedIn'=>['linkedin.com'],'YouTube'=>['youtube.com'],'X'=>['x.com','twitter.com'],'TikTok'=>['tiktok.com']];
     foreach($platforms as $label=>$domains){

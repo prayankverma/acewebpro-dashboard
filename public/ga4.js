@@ -77,8 +77,8 @@ function renderGA(){
  }).join('')
  const list=matching.filter(({r,item})=>(!gaPick.company||r.id===gaPick.company)&&(gaPick.filter==='all'||gaGroup(item)===gaPick.filter))
  const owner=isOwner()&&!preview
- const actions=gaBusy?'Syncing…':owner?(info.oauthReady?btn(info.configured?'Reconnect Google':'Connect Google Analytics','gaConnect'):'')+(info.configured?btn('Sync now','gaSync','blue'):''):''
- const note=info.configured?'Last API check · '+(info.checked?esc(date(info.checked*1000)):'Never'):'Connect a Google account with read access to GA4 properties.'
+ const actions=gaBusy?'Syncing.':owner&&info.configured?btn('Sync now','gaSync','blue'):''
+ const note=info.configured?'Last API check · '+(info.checked?esc(date(info.checked*1000)):'Never'):'Google Analytics is not connected.'
  const overview='<section class="scBox scVerify"><div class="scTitle"><h2>GA4 website coverage</h2>'+actions+'</div><div class="scSplit"><div class="scCounts">'+counters+'</div><div><h3>Websites to review</h3><div class="scList">'+
  (review.map(({r,item})=>btn('<span>'+esc(scSite(r)||r.data.name)+'</span><em class="'+gaGroup(item)+'">'+esc(item.status)+'</em>','gaCompany:'+r.id,'scRow')).join('')||'<p>No websites to review.</p>')+'</div></div></div></section>'
  const controls='<div class="scControls"><select aria-label="Company" data-ga="company"><option value="">All companies</option>'+items.map(({r})=>'<option value="'+esc(r.id)+'" '+(gaPick.company===r.id?'selected':'')+'>'+esc(r.data.name)+'</option>').join('')+'</select><select aria-label="Period" data-ga="period">'+[7,28,90].map(n=>'<option value="'+n+'" '+(+gaPick.period===n?'selected':'')+'>Last '+n+' days</option>').join('')+'</select>'+btn('Clear filters','gaReset','link')+'</div>'
@@ -88,7 +88,6 @@ function renderGA(){
  })
  $('#panel').innerHTML='<div class="scDash">'+overview+'<p>'+note+'</p>'+
  (gaError?'<p role="alert">'+esc(gaError)+'</p>':'')+
- (!info.oauthReady&&owner?'<p>Configure the Google OAuth web client first.</p>':'')+
  (info.partial?'<p>Some property streams could not be checked.</p>':'')+
  (items.some(x=>x.item.status==='Report failed')?'<p>Some reports failed. Check the Google Analytics Data API and property access. Failed reports are excluded.</p>':'')+
  controls+gaPerformance(gaSeries(list.map(x=>x.item)))+'</div>'+

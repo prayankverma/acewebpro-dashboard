@@ -96,10 +96,8 @@ function gbpValues(r){
 }
 function renderGBP(){
  const owner=isOwner()&&!preview,connected=gbpConfig.configured
- const toggle=owner?btn(gbpConfig.enabled?'Turn off automatic tracking':'Enable automatic tracking','gbpTracking'):''
- const actions=toggle+(owner&&gbpConfig.enabled&&gbpConfig.oauthReady?btn(connected?'Reconnect Google':'Connect Google Business Profile','gbpConnect','blue'):'')
- const toolbar='<div class="scTitle"><h2>Business Profile coverage</h2><div>'+actions+(connected?(gbpBusy?' Checking…':btn('Sync now','gbpSync')):'')+'</div></div>'
- const note=!gbpConfig.enabled?'Automatic tracking is off. Showing manually saved business details.':connected?(gbpReport.checked?'Last check · '+date(gbpReport.checked*1000):'Waiting for Google data'):'Showing saved details. Google Business Profile API approval and owner authorization are required for live data.'
+ const toolbar='<div class="scTitle"><h2>Business Profile coverage</h2><div>'+(owner&&connected&&gbpConfig.enabled?(gbpBusy?' Checking…':btn('Sync now','gbpSync')):'')+'</div></div>'
+ const note=!gbpConfig.enabled?'Automatic tracking is off. Showing manually saved business details.':connected?(gbpReport.checked?'Last check · '+date(gbpReport.checked*1000):'Waiting for Google data'):'Showing saved details. Google Business Profile is not connected.'
  const items=rows.map(r=>({r,v:gbpValues(r)})).filter(({r,v})=>[r.data.name,r.data.website,...v].join(' ').toLowerCase().includes(query))
  const groups={all:()=>true,verified:x=>x.v[3]==='Verified',missing:x=>x.v[3]==='Not verified'||x.v[3]==='Not Verified',unknown:x=>!groups.verified(x)&&!groups.missing(x),changes:x=>/^(Pending|Check)/.test(x.v[6])}
  const cards=[['all','Businesses'],['verified','Verified'],['missing','Not verified'],['unknown','Needs review'],['changes','Edits or mismatches']].map(([key,title])=>btn('<span><b>'+items.filter(groups[key]).length+'</b>'+title+'</span>','gbpFilter:'+key,'scCount '+key+(gbpFilter===key?' chosen':''))).join('')

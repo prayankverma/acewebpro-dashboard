@@ -18,6 +18,14 @@ function renderSettings(){
  $('#panel').innerHTML='<div class="settingsPage"><div class="setTabs">'+tabs.map(t=>'<button type="button" data-settings-tab="'+t+'" aria-pressed="'+(settingsTab===t)+'">'+t+'</button>').join('')+'</div>'+content()+'</div>'
  const panel=$('.settingsPage')
  panel.onclick=e=>{
+  const setup=e.target.closest('[data-metform-setup]')
+  if(setup){
+   setup.disabled=true
+   accountRequest('leadConnections').then(result=>{
+    if(setup.isConnected&&isOwner())leadSetup(result.connected)
+   }).catch(err=>notify(err.message)).finally(()=>setup.disabled=false)
+   return
+  }
   const t=e.target.closest('[data-settings-tab]')
   if(t){settingsTab=t.dataset.settingsTab;renderSettings();return}
   const action=e.target.closest('[data-report]')?.dataset.report
@@ -169,9 +177,11 @@ function integrationSettings(){
  ]
  return '<section class="setCard"><h2>Connected services</h2>'+services.map(([name,info,to,action])=>{
   const paused=to===4&&!info.enabled
+  const toggle=to===4?btn(paused?'Enable automatic tracking':'Turn off automatic tracking','gbpTracking'):''
+  const connected=to===11?info.oauth:info.configured
   const status=paused?'Tracking off':to===13?(info.configured?'API key configured':'No API key'):info.configured?'Connected':'Not connected'
-  return '<div class="setLine"><div><b>'+name+'</b><p>'+status+'</p></div><div class="setButtons">'+(!paused&&action&&info.oauthReady?btn(info.configured?'Reconnect':'Connect',action):'')+btn('Open','go:'+to)+'</div></div>'
- }).join('')+'</section>'+hostPanel()
+  return '<div class="setLine"><div><b>'+name+'</b><p>'+status+'</p></div><div class="setButtons">'+toggle+(!paused&&action&&info.oauthReady?btn(connected?'Reconnect':'Connect',action):'')+btn('Open','go:'+to)+'</div></div>'
+ }).join('')+'<div class="setLine"><div><b>MetForm</b><p>WordPress plugin and website keys</p></div><div class="setButtons"><button data-metform-setup>Connect website</button>'+btn('Open','go:14')+'</div></div></section>'+hostPanel()
 }
 let snapshotBusy=false
 async function businessSnapshots(action='status',id=''){

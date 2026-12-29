@@ -48,6 +48,9 @@ function receiveLead(PDO $p,array $b,string $key):void {
 function leadDashboard(PDO $p,string $op,array $b):void {
     leadSchema($p);
     $id=(string)($b['business']??'');
+    if($op==='leadConnections'){
+        reply(['connected'=>$p->query('SELECT k.business FROM ace_lead_keys k JOIN ace_business b ON b.id=k.business')->fetchAll(PDO::FETCH_COLUMN)]);
+    }
     if($op==='leadKey'){
         if(!sqlRun($p,'SELECT 1 FROM ace_business WHERE id=?',[$id])->fetchColumn())fail('Select an existing company.');
         $p->beginTransaction();

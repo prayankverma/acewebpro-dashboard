@@ -105,7 +105,7 @@ async function renderLeads(){
  const {start,end}=leadRange()
  panel.innerHTML='<div class="ldPage"><div class="ldControls"><label>Company<select id="ldBusiness"><option value="">All companies</option>'+leadOptions(leadFilter.business)+'</select></label>'+
  '<label>From<input type="date" id="ldFrom" value="'+esc(leadFilter.from)+'"></label><label>Through<input type="date" id="ldTo" value="'+esc(leadFilter.to)+'"></label>'+
- '<button id="ldReset">Last 30 days</button><button id="ldRefresh">Refresh</button><button class="blue" id="ldSetup">Connect website</button></div>'+
+ '<button id="ldReset">Last 30 days</button><button id="ldRefresh">Refresh</button></div>'+
  '<div id="ldResult" aria-live="polite">Loading enquiries...</div></div>'
  const result=$('#ldResult')
  function reload(){num=1;renderLeads()}
@@ -114,7 +114,6 @@ async function renderLeads(){
  }
  $('#ldReset').onclick=()=>{Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:'',term:'',folder:'inbox'});reload()}
  $('#ldRefresh').onclick=()=>renderLeads()
- $('#ldSetup').disabled=true
  if(!(start>0&&end>start)){result.textContent='Choose a valid start and end date.';return}
  try{
   const size=Math.min(100,Number(tableSize())||10)
@@ -143,8 +142,6 @@ async function renderLeads(){
     }catch(e){notify(e.message);button.disabled=false}
    })
   })
-  $('#ldSetup').disabled=false
-  $('#ldSetup').onclick=()=>leadSetup(data.connected)
  }catch(e){result.textContent=e.message}
 }
 function leadSetup(connected){

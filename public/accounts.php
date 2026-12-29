@@ -14,9 +14,7 @@ function deliver(string $to,string $subject,string $body,string $secret='',array
         $encoded=static fn($v)=>'=?UTF-8?B?'.base64_encode($v).'?=';
         $boundary='ace'.bin2hex(random_bytes(12));
         $logo=$brand['logo'];
-        $html='<div style="font:16px/1.6 Arial;color:#061a37;max-width:600px;margin:auto;padding:24px">';
-        if($logo)$html.='<img src="cid:business-logo" alt="'.$escape($brand['business']).'" style="max-width:150px">';
-        $html.='<p>'.nl2br($escape($body)).'</p><hr><p>'.$escape($brand['footer']).'</p></div>';
+        $html=replyMarkup($brand,$body);
         $mail='From: '.$encoded($brand['business']).' <'.MAILBOX.">\r\nTo: <$to>\r\n";
         if($brand['reply'])$mail.='Reply-To: <'.$brand['reply'].">\r\n";
         $mail.='Date: '.date(DATE_RFC2822)."\r\nSubject: ".$encoded($subject)."\r\nMIME-Version: 1.0\r\n";

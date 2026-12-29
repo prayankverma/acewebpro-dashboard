@@ -198,9 +198,9 @@ try {
         require_once __DIR__.'/business-backups.php';
         businessBackup($p,$b,$mysql);
     }
-    if(in_array($op,['replyGet','replyAll','replySave','replyRetry'],true)){
+    if(in_array($op,['replyGet','replyAll','replySave','replyRetry','replyTest'],true)){
         if($account['me']['role']!=='owner')fail('Owner access required.');
-        autoSettings($p,$op,$b);
+        autoSettings($p,$op,$b,$account['me']['email']);
     }
     if (in_array($op,['leadList','leadKey','leadMark','leadBulk','leadConnections'],true)) {
         if ($account['me']['role']!=='owner') fail('Owner access required.');

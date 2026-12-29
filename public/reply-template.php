@@ -1,0 +1,94 @@
+<?php
+declare(strict_types=1);
+
+// Darken very light accents until white button text has sufficient contrast.
+function replyAccent(string $color):string {
+    if(!preg_match('/^#[0-9a-f]{6}$/iD',$color))return '#061a37';
+    $rgb=array_map('hexdec',str_split(substr($color,1),2));
+    while(true){
+        $linear=array_map(static fn($v)=>$v<=10?$v/3294.6:(($v/255+.055)/1.055)**2.4,$rgb);
+        if(.2126*$linear[0]+.7152*$linear[1]+.0722*$linear[2]<=.183)return sprintf('#%02x%02x%02x',...$rgb);
+        $rgb=array_map(static fn($v)=>(int)floor($v*.94),$rgb);
+    }
+}
+function replyLogoColor(string $logo):string {
+    $fallback='#061a37';
+    if(!$logo||!function_exists('imagecreatefromstring'))return $fallback;
+    $image=@imagecreatefromstring(base64_decode($logo));
+    if(!$image)return $fallback;
+    $bins=[];
+    for($y=0;$y<imagesy($image);$y+=2){
+        for($x=0;$x<imagesx($image);$x+=2){
+            $pixel=imagecolorsforindex($image,imagecolorat($image,$x,$y));
+            if($pixel['alpha']>45)continue;
+            $rgb=[$pixel['red'],$pixel['green'],$pixel['blue']];
+            $spread=max($rgb)-min($rgb);
+            if($spread<32)continue;
+            $key=implode('-',array_map(static fn($v)=>$v>>5,$rgb));
+            $bins[$key]??=[0,$rgb];
+            $bins[$key][0]+=$spread;
+        }
+    }
+    if(!$bins)return $fallback;
+    $winner=max($bins);
+    return replyAccent(sprintf('#%02x%02x%02x',...$winner[1]));
+}
+function replyLink(string $raw,array $domains=[]):string {
+    $raw=trim($raw);
+    if(!$raw||preg_match('~[[:space:]]~',$raw)||str_contains($raw,chr(92)))return '';
+    if(!preg_match('~^https?://~i',$raw))$raw='https://'.$raw;
+    if(!filter_var($raw,FILTER_VALIDATE_URL))return '';
+    $u=parse_url($raw);
+    if(!$u||isset($u['user'])||isset($u['pass'])||empty($u['host']))return '';
+    if(!$domains)return $raw;
+    $host=preg_replace('/^(www|m|mobile)\./','',strtolower($u['host']));
+    $path=rtrim($u['path']??'','/');
+    if(!$path||!in_array($host,$domains,true)||isset($u['port']))return '';
+    if($host==='facebook.com'&&$path==='/profile.php'){
+        parse_str($u['query']??'',$params);
+        if(!is_string($params['id']??null)||!ctype_digit($params['id']))return '';
+        $path.='?id='.$params['id'];
+    }
+    return 'https://'.$host.$path;
+}
+function replyBrand(array $d,string $color):array {
+    return ['business'=>trim($d['name']),'logo'=>$d['companyLogo']??'',
+        'reply'=>filter_var($d['email']??'',FILTER_VALIDATE_EMAIL)?:'',
+        'color'=>$color?:replyLogoColor($d['companyLogo']??''),'data'=>$d];
+}
+function replyMarkup(array $brand,string $body):string {
+    $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+    $d=$brand['data'];
+    $color=replyAccent($brand['color']);
+    $name=$e($brand['business']);
+    $website=replyLink($d['url']??'')?:replyLink($d['website']??'');
+    $logo=$brand['logo']?'<img src="cid:business-logo" width="150" alt="'.$name.'" style="display:block;margin:auto;max-width:100%;height:auto">':$name;
+    $cta=$website?'<a href="'.$e($website).'" style="display:inline-block;background-color:'.$color.';padding:13px 24px;border-radius:7px;color:#fff;font:bold 16px Arial;text-decoration:none">Visit our website &rarr;</a>':'';
+    $links='';
+    $platforms=['Facebook'=>['facebook.com','fb.com'],'Instagram'=>['instagram.com'],'LinkedIn'=>['linkedin.com'],'YouTube'=>['youtube.com'],'X'=>['x.com','twitter.com'],'TikTok'=>['tiktok.com']];
+    foreach($platforms as $label=>$domains){
+        $url=replyLink($d[$label.'_url']??'',$domains);
+        if($url)$links.='<a href="'.$e($url).'" style="display:inline-block;padding:5px 8px;color:'.$color.';font-weight:bold">'.$label.'</a>';
+    }
+    $contact='';
+    $phone=trim($d['phone']??'');
+    $tel=preg_replace('/[^0-9+]/','',$phone);
+    if($tel)$contact.='<a style="display:inline-block;padding:4px 8px;color:#111" href="tel:'.$tel.'">'.$e($phone).'</a>';
+    if($brand['reply'])$contact.='<a style="display:inline-block;padding:4px 8px;color:#111" href="mailto:'.$e($brand['reply']).'">'.$e($brand['reply']).'</a>';
+    $message=nl2br($e($body),false);
+    $year=date('Y');
+    return <<<HTML
+<div style="background:#eef2f6;padding:14px 6px">
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:auto;background:white;border-top:5px solid $color;color:#111;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere">
+<tr><td align="center" style="padding:22px;border-bottom:1px solid #e1e5ea;font:bold 22px Arial;color:$color">$logo</td></tr>
+<tr><td align="center" style="padding:24px 6%">
+<div style="width:46px;line-height:46px;border-radius:50%;background:#dcf6e4;color:#116238;font-size:26px;font-weight:bold;margin:auto">&#10003;</div>
+<h1 style="font:bold 27px/1.2 Georgia,serif;margin:14px 0 20px">Thank you for reaching out!</h1>
+<div data-reply-body style="text-align:left;margin-bottom:20px;white-space:normal">$message</div>
+$cta
+</td></tr>
+<tr><td align="center" style="background:#f6f7f9;padding:18px 8px;font-size:14px">
+<div>$contact</div><div>$links</div><div style="padding-top:8px;font-size:12px">&copy; $year $name</div>
+</td></tr></table></div>
+HTML;
+}

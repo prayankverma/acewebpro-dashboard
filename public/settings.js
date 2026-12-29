@@ -234,7 +234,7 @@ function bindReplyPanel(){
   }catch(e){editor.textContent=e.message}
   finally{picker.disabled=false}
  }
- function show(row,{rule,ready,sender,log,total,active}){
+ function show(row,{rule,ready,sender,log,total,active,autoColor,sample}){
   const d=row.data,business=row.id
   const enable=active<total
   count.textContent=active+' of '+total+' businesses enabled'
@@ -247,17 +247,45 @@ function bindReplyPanel(){
   editor.innerHTML='<div class="setGrid"><form class="setCard" id="replyForm"><div class="setLine"><h2>Thank-you email</h2><label class="replySwitch"><input type="checkbox" name="enabled" '+(rule.enabled?'checked':'')+'> Enabled</label></div>'+
    (!ready?'<p>Set up Email &amp; SMTP before enabling.</p>':'')+
    '<label>Subject<input name="subject" required maxlength="180"></label><label>Message<textarea name="message" rows="9" required maxlength="4000"></textarea></label>'+
-   '<p>Use {name} for the customer and {business} for your business. Missing names use “there”.</p><button class="blue">Save settings</button></form>'+
-   '<section class="setCard"><h2>Email preview</h2><p>From '+esc(sender)+'</p><p>Replies go to '+esc(d.email||sender)+'</p><div class="replySample">'+(row.logo?businessLogo(row):'')+'<h3></h3><p></p><div>'+esc([d.email,d.phone,d.website].filter(Boolean).join(' · '))+'</div></div></section></div>'+
+   '<p>Use {name} for the customer and {business} for your business. Missing names use “there”.</p><fieldset class="mailTheme"><legend>Email theme</legend><label><input type="checkbox" name="automatic"> Use logo color</label><label>Accent <input type="color" name="accent"><output></output></label></fieldset>'+
+   '<p>Light shades are darkened for readability. Navy is used when no logo color is detected.</p>'+
+   '<div class="mailButtons"><button class="blue">Save settings</button>'+(ready&&account.me.email?'<button type="button" id="replyTest">Send test to me</button>':'')+'</div></form>'+
+   '<section class="setCard mailPreview"><div class="setLine"><h2>Email preview</h2><div class="mailButtons"><button aria-pressed="true" data-width="600">Desktop</button><button aria-pressed="false" data-width="360">Mobile</button></div></div><p>From '+esc(sender)+'</p><p>Replies go to '+esc(d.email||sender)+'</p><p id="replySubject"></p><div id="replyCanvas"></div></section></div>'+
    '<section class="setCard"><div class="setLine"><h2>Recent emails</h2><button id="replyReload">Refresh</button></div><p>Last 30 email records, including skipped replies. Sent means the SMTP server accepted the message.</p><div class="replyLog">'+
    (log.map((entry,i)=>'<div><span>'+esc(entry.email)+'</span><span>'+esc(new Date(entry.updated*1000).toLocaleString())+'</span><b class="reply'+esc(entry.state)+'">'+esc(entry.state)+'</b><span>'+(entry.state==='Failed'&&ready&&rule.enabled?'<button data-retry="'+i+'">Retry</button>':'')+'</span></div>').join('')||'<p>No email records found.</p>')+'</div></section>'
   const form=editor.querySelector('form'),fields=form.elements
   fields.subject.value=rule.subject
   fields.message.value=rule.message
+  fields.automatic.checked=!rule.color
+  fields.accent.value=rule.color||autoColor
+  const canvas=editor.querySelector('#replyCanvas')
+  const shadow=canvas.attachShadow({mode:'open'})
+  const template=document.createElement('template')
+  template.innerHTML=sample
+  const logo=template.content.querySelector('img')
+  if(logo)logo.src='data:image/png;base64,'+row.logo
+  shadow.append(template.content)
+  const accents=[...shadow.querySelectorAll('[style*="#061a37"]')].map(el=>[el,el.getAttribute('style')])
+  const message=shadow.querySelector('[data-reply-body]')
+  message.style.whiteSpace='pre-wrap'
+  editor.querySelectorAll('[data-width]').forEach(button=>button.onclick=()=>{
+   canvas.style.maxWidth=button.dataset.width+'px'
+   editor.querySelectorAll('[data-width]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)))
+  })
+  fields.accent.oninput=()=>{fields.automatic.checked=false}
+  const values=()=>({enabled:fields.enabled.checked,subject:fields.subject.value,message:fields.message.value,color:fields.automatic.checked?'':fields.accent.value})
   function preview(){
    const fill=v=>v.replace(/\{(name|business)\}/g,(_,k)=>k==='name'?'Alex':d.name)
-   editor.querySelector('.replySample h3').textContent=fill(fields.subject.value)
-   editor.querySelector('.replySample p').textContent=fill(fields.message.value)
+   editor.querySelector('#replySubject').textContent=fill(fields.subject.value)
+   message.textContent=fill(fields.message.value)
+   if(fields.automatic.checked)fields.accent.value=autoColor
+   const color=mailAccent(fields.accent.value)
+   form.querySelector('output').textContent=color
+   for(const [el,style] of accents)el.setAttribute('style',style.replaceAll('#061a37',color))
+  }
+  const test=editor.querySelector('#replyTest')
+  if(test)test.onclick=()=>{
+   if(form.reportValidity()&&confirm('Send a test of this draft to '+account.me.email+'?'))run('replyTest',values())
   }
   preview()
   form.oninput=()=>{preview();all.disabled=true;count.textContent='Save your changes before updating all businesses.'}
@@ -271,6 +299,7 @@ function bindReplyPanel(){
    try{
     const result=await accountRequest(op,{business,...values})
     if(!editor.isConnected)return
+    if(op==='replyTest'){notify('Test email accepted by SMTP.');return}
     show(row,result)
     notify(op==='replyAll'?(enable?'Enabled for all businesses.':'Disabled for all businesses.'):op==='replySave'?'Email automation saved.':'Retry complete. Check the email status.')
    }catch(e){notify(e.message)}
@@ -279,7 +308,7 @@ function bindReplyPanel(){
   form.onsubmit=e=>{
    e.preventDefault()
    if(fields.enabled.checked&&!rule.enabled&&!confirm('Send automatic replies to future MetForm enquiries for '+d.name+'?'))return
-   run('replySave',{enabled:fields.enabled.checked,subject:fields.subject.value,message:fields.message.value})
+   run('replySave',values())
   }
   editor.querySelector('#replyReload').onclick=load
   editor.querySelectorAll('[data-retry]').forEach(btn=>btn.onclick=()=>{
@@ -289,4 +318,14 @@ function bindReplyPanel(){
  }
  picker.onchange=load
  load()
+}
+
+// Match replyAccent in reply-template.php for the local draft preview.
+function mailAccent(hex){
+ let rgb=hex.slice(1).match(/../g).map(v=>parseInt(v,16))
+ while(true){
+  const [r,g,b]=rgb.map(v=>v<=10?v/3294.6:((v/255+.055)/1.055)**2.4)
+  if(.2126*r+.7152*g+.0722*b<=.183)return '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('')
+  rgb=rgb.map(v=>Math.floor(v*.94))
+ }
 }

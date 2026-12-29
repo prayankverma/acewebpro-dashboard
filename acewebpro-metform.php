@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.11.0
+ * Version: 1.11.1
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -140,6 +140,9 @@ function inspect(){
         for(let parent=el.parentElement,i=0;!label&&parent&&i<4;i++,parent=parent.parentElement){
             if(parent.querySelectorAll('input:not([type=hidden]),select,textarea').length>1)break;
             label=parent.querySelector('label')?.textContent;
+        }
+        if(!label&&/^mf-(?:full-name|firstname|lastname|company|company-name|email|telephone|phone|service|textarea)$/.test(name)){
+            label=name.slice(3).replace(/-/g,' ').replace(/^firstname$/,'first name').replace(/^lastname$/,'last name').replace(/^textarea$/,'message').replace(/\b[a-z]/g,c=>c.toUpperCase());
         }
         if(!label)continue;
         if(!forms.has(id[1]))forms.set(id[1],new Map());
@@ -357,16 +360,13 @@ function ace_mf_map($id,$data,$c){
             'mf-company'=>'Company','mf-company-name'=>'Company Name','mf-email'=>'Email',
             'mf-telephone'=>'Phone','mf-phone'=>'Phone','mf-service'=>'Service','mf-textarea'=>'Message'
         ];
-        $ordered=[];
-        $missing=false;
+        // MetForm stores some answers in a different order from the rendered controls.
+        // Preserve the detected form order and append only unknown standard fields.
         foreach($submitted as $raw=>$value){
-            if(isset($labels[$raw]))$ordered[$raw]=$labels[$raw];
-            elseif(isset($standard[$raw])&&is_scalar($value)&&trim((string)$value)!==''){
-                $ordered[$raw]=$standard[$raw];
-                $missing=true;
+            if(!isset($labels[$raw])&&isset($standard[$raw])&&is_scalar($value)&&trim((string)$value)!==''){
+                $labels[$raw]=$standard[$raw];
             }
         }
-        if($missing)$labels=$ordered+$labels;
         $answers=[];
         foreach($labels as $raw=>$caption){
             $key=preg_replace('/\[\]$/','',$raw);

@@ -38,11 +38,21 @@ function autoSend(PDO $p,string $id,string $event,array $lead,array $rule,bool $
     sqlRun($p,'UPDATE ace_reply_log SET state=?,updated=? WHERE event_id=? AND business=?',[$ok?'Sent':'Failed',time(),$event,$id]);
 }
 function autoNewLead(PDO $p,string $id,string $event,array $lead):void {
-    if(empty($lead['email']))return;
     try{
         autoSchema($p);
         $rule=autoRule($p,$id);
-        if(!$rule['enabled'])return;
+        $email=trim($lead['email']??'');
+        $skip=match(true){
+            !$rule['enabled']=>'Disabled',
+            !filter_var($email,FILTER_VALIDATE_EMAIL)=>'No valid email',
+            strcasecmp($email,MAILBOX)===0=>'Sender address',
+            default=>''
+        };
+        if($skip!==''){
+            $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'ON DUPLICATE KEY UPDATE event_id=event_id':'ON CONFLICT(event_id) DO NOTHING';
+            sqlRun($p,"INSERT INTO ace_reply_log(event_id,business,state,updated,attempts) VALUES(?,?,?,?,0) $tail",[$event,$id,$skip,time()]);
+            return;
+        }
         // Acknowledge the saved lead before SMTP on PHP-FPM hosts.
         if(function_exists('fastcgi_finish_request')){
             ignore_user_abort(true);

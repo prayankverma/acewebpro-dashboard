@@ -46,6 +46,25 @@ function leadAnswers(r){
   : [mapped[0],...company,...mapped.slice(1,4),...other,mapped[4]]
  return fields.map(([label,v])=>[label,leadValue(v).trim()]).filter(([,v])=>v&&(r.form_answers||!/^(?:enter (?:your )?(?:(?:full |company )?name|(?:phone|mobile)(?: number)?|email(?: address)?)|tell us about roles, number of workers, location etc)$/i.test(v)))
 }
+function leadReply(r,details=false){
+ const log=r.autoReply,state=log?.state||'No record'
+ const reasons={
+  Sent:'Accepted by the SMTP server. Inbox delivery is unconfirmed.',
+  Failed:'Send failed. Check the SMTP settings and recent emails.',
+  Sending:'Sending started. No final result recorded.',
+  Disabled:'Automatic email was disabled for this business.',
+  'No valid email':'No valid recipient email was captured.',
+  'Sender address':'Recipient matches the sending mailbox.',
+  'Saved import':'Imported entries do not trigger automatic email.',
+  'Log unavailable':'Email history could not be loaded.',
+  'No record':'No send record was found for this entry. The outcome is unknown.'
+ }
+ const label=log?.attempts!=null&&Number(log.attempts)===0?'Skipped':state
+ const note=reasons[state]||state
+ const stamp=log?.updated?date(Number(log.updated)*1000):''
+ const info=details?note+(stamp?' '+stamp:'')+(Number(log?.attempts)>0?' · Attempts: '+log.attempts:''):label==='Skipped'?state:stamp
+ return '<span class="ldReply" data-state="'+esc(label)+'" title="'+esc(note)+'">'+esc(label)+'</span>'+(info?'<small>'+esc(info)+'</small>':'')
+}
 function leadRow(r){
  const tel=(r.phone||'').replace(/[^0-9+]/g,'')
  const contact='<div class="ldContact"><span>Mobile:</span>'+(tel?'<a href="tel:'+tel+'">'+esc(r.phone)+'</a>':'<span>&mdash;</span>')+
@@ -54,7 +73,7 @@ function leadRow(r){
  return '<tr><td><input type="checkbox" data-pick value="'+esc(r.id)+'" aria-label="Select '+esc(leadName(r.business)+' '+(r.name||r.form))+'"></td><td><p>'+esc(leadName(r.business))+'</p><small>'+esc(r.form)+'</small></td><td>'+
  (r.name?'<p>'+esc(r.name)+'</p>':'')+contact+'</td><td>'+
  esc(time.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}))+'<small>'+esc(time.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}))+'</small></td>'+
- '<td>'+leadActions(r)+'</td></tr>'
+ '<td>'+leadReply(r)+'</td><td>'+leadActions(r)+'</td></tr>'
 }
 function leadDetails(r){
  const box=document.createElement('dialog')
@@ -65,7 +84,7 @@ function leadDetails(r){
   return '<dt>'+esc(label)+'</dt><dd>'+esc(text)+'</dd>'
  }).join('')
  box.innerHTML='<div class="ldHead"><h2 id="ldEntryTitle">' +esc(r.form||'Form entry')+'</h2><button type="button">Close</button></div>'+
- '<div class="ldEntryBody" tabindex="0"><p class="ldOrigin">'+esc(leadName(r.business))+' &middot; '+esc(date(r.stamp*1000))+'</p>'+(answers?'<section><dl>'+answers+'</dl></section>':'<p>No answers were saved for this entry.</p>')+'</div>'
+ '<div class="ldEntryBody" tabindex="0"><p class="ldOrigin">'+esc(leadName(r.business))+' &middot; '+esc(date(r.stamp*1000))+'</p><div class="ldReplyDetail">Thank-you email '+leadReply(r,true)+'</div>'+(answers?'<section><dl>'+answers+'</dl></section>':'<p>No answers were saved for this entry.</p>')+'</div>'
  document.body.append(box)
  box.querySelector('button').onclick=()=>box.close()
  box.onclose=()=>box.remove()
@@ -113,7 +132,7 @@ async function renderLeads(){
    '<label>From<input type="date" id="ldFrom"></label><label>Through<input type="date" id="ldTo"></label>'+
    '<label>Period<select id="ldPeriod"><option value="">Custom dates</option><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><button id="ldClear">Reset</button></div>'+
    '<div id="ldChart"></div><section class="ldBox">'+leadToolbar()+
-   '<div class="ldScroll"><table><thead><tr><th><input type="checkbox" id="ldAll" aria-label="Select current page"></th><th>Company / Form</th><th>Contact</th><th>Received</th><th>Actions</th></tr></thead><tbody></tbody></table></div><div id="ldPager"></div></section></div>'
+   '<div class="ldScroll"><table><thead><tr><th><input type="checkbox" id="ldAll" aria-label="Select current page"></th><th>Company / Form</th><th>Contact</th><th>Received</th><th>Thank-you email</th><th>Actions</th></tr></thead><tbody></tbody></table></div><div id="ldPager"></div></section></div>'
  }
  const root=panel.querySelector('.ldPage'),find=q=>root.querySelector(q)
  const refresh=find('#ldRefresh'),status=find('#ldUpdated'),body=find('tbody'),bulk=find('#ldBulk'),all=find('#ldAll')
@@ -175,7 +194,7 @@ async function renderLeads(){
   root._scope=JSON.stringify({...query,page:num})
   const trash=query.folder==='trash',spam=query.folder==='spam'
   const scroll=find('.ldScroll'),left=scroll.scrollLeft,top=scroll.scrollTop
-  write(body,data.items.map(leadRow).join('')||'<tr><td colspan="5">No matching enquiries</td></tr>')
+  write(body,data.items.map(leadRow).join('')||'<tr><td colspan="6">No matching enquiries</td></tr>')
   scroll.scrollLeft=left;scroll.scrollTop=top
   write(find('#ldPager'),tablePager(data.total,size,Math.max(1,Math.ceil(data.total/size)),size,'main',num,'leads'))
   const boxes=[...body.querySelectorAll('[data-pick]')]

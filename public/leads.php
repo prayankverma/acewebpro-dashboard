@@ -182,7 +182,26 @@ function leadDashboard(PDO $p,string $op,array $b):void {
     $offset=($page-1)*$size;
     $list=sqlRun($p,'SELECT l.event_id, business, stamp, payload, m.important, m.spam'.$where." ORDER BY stamp DESC,l.event_id DESC LIMIT $size OFFSET $offset",$args);
     $items=[];
-    foreach($list as $r)$items[]=['id'=>$r['event_id'],'important'=>(bool)$r['important'],'spam'=>(bool)$r['spam'],'business'=>$r['business'],'stamp'=>(int)$r['stamp']]+json_decode($r['payload'],true);
+    foreach($list as $r){
+        $items[]=['id'=>$r['event_id'],'important'=>(bool)$r['important'],'spam'=>(bool)$r['spam'],'business'=>$r['business'],'stamp'=>(int)$r['stamp'],'autoReply'=>null]+json_decode($r['payload'],true);
+    }
+    // Read only the displayed events, independently of the Settings history limit.
+    if($items){
+        try{
+            autoSchema($p);
+            $ids=array_column($items,'id');
+            $slots=implode(',',array_fill(0,count($ids),'?'));
+            $logs=sqlRun($p,"SELECT event_id,business,state,updated,attempts FROM ace_reply_log WHERE event_id IN ($slots)",$ids)->fetchAll(PDO::FETCH_UNIQUE|PDO::FETCH_ASSOC);
+            foreach($items as $i=>$item){
+                $log=$logs[$item['id']]??null;
+                if($log && $log['business']===$item['business'])$items[$i]['autoReply']=$log;
+                elseif(($item['saved_event']??'')===$item['id'])$items[$i]['autoReply']=['state'=>'Saved import','attempts'=>0];
+            }
+        }catch(Throwable $e){
+            error_log('Enquiry email history unavailable');
+            foreach($items as $i=>$item)$items[$i]['autoReply']=['state'=>'Log unavailable'];
+        }
+    }
     reply(['forms'=>$forms,'tabs'=>$tabs,'counts'=>(object)$counts,'items'=>$items,'total'=>$total,'page'=>$page,
         'connected'=>$p->query('SELECT k.business FROM ace_lead_keys k JOIN ace_business b ON b.id=k.business')->fetchAll(PDO::FETCH_COLUMN)]);
 }

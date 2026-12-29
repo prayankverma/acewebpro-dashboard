@@ -28,7 +28,7 @@ date=t=>workspaceDate(t),
 pref=JSON.parse(localStorage.getItem('acePref')||'{"size":10,"days":30}'),
 defaults=()=>Object.fromEntries(Object.keys(labels).map(k=>[k,''])),
 newRow=()=>({id:crypto.randomUUID(),rev:0,data:defaults(),log:[],time:Date.now()}),
-social=d=>nets.filter(n=>d[n+'_status']==='Active').length,
+social=d=>nets.filter(n=>socialURL(d[n+'_url'],n)).length,
 tone=v=>['Live','Success','Verified','Active','Valid','Connected'].includes(v)?'green':['In Development','Under Review','Pending'].includes(v)?'amber':['','N/A',undefined].includes(v)?'grey':'red',
 btn=(s,a,c='')=>'<button type="button" class="'+c+'" data-a="'+a+'">'+s+'</button>',
 url=v=>{try{let u=new URL(/^https?:\/\//i.test(v)?v:'https://'+v);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:''}catch{return ''}},
@@ -86,7 +86,7 @@ function reminders(r){
  if(d.gmb!=='Verified')push('GMB verification · '+(d.gmb||'Not recorded'),3);
  if(changed(r))push('GMB contact details changed',3);
  if(pairs.some(([a,b])=>diff(d,a,b)))push('GMB contact mismatch',3,'red');
- let missing=nets.filter(n=>!d[n+'_status']||d[n+'_status']==='Missing');
+ let missing=nets.filter(n=>socialMissing(d,n));
 
  if(missing.length)push('Review social profiles · '+missing.join(', '),2);
  if(d.ga!=='Connected')push('GA4 · '+(d.ga||'Missing'),12);
@@ -357,7 +357,7 @@ document.onclick=async e=>{
  try{await accountRequest('toggleUser',{email:u.email,enabled:!+u.enabled});if(await api())render()}catch(err){notify(err.message)}break}
 
  case 'socialEdit':editSocial(r,k);break;
- case 'socialCopy':copy(socialURL(r.data[k+'_url']));break;
+ case 'socialCopy':copy(socialURL(r.data[k+'_url'],k));break;
  case 'socialReset':$('#search').value=query='';go(3);break;
  case 'domain':domainForm(r,k);break;
  case 'hp':await hostOperation(id);break;

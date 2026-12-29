@@ -152,3 +152,11 @@ dialog.ldEntry[open]{display:flex;flex-direction:column}
 .ldLegend .ldDot+ .ldDot{margin-left:10px}
 .ldDot{display:inline-block;width:9px;height:9px;flex:none;border-radius:50%;background:#939ca8}
 .ldDot.active{background:#099651}
+
+.ldScroll th:nth-child(5){min-width:145px}
+.ldReply{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:3px 7px;background:#eef2f7;color:#111}
+.ldReply[data-state="Sent"]{color:#04663d;background:#dcf8ea}
+.ldReply[data-state="Failed"]{color:#a31c2d;background:#ffebef}
+.ldReply[data-state="Sending"]{color:#154fb0;background:#e8f1ff}
+.ldReplyDetail{margin:12px 0;font-weight:600}
+.ldReplyDetail small{display:block;margin-top:6px;font-weight:400;color:black}

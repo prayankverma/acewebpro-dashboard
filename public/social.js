@@ -15,55 +15,65 @@ const socialHosts={
  LinkedIn:['linkedin.com'],YouTube:['youtube.com','youtu.be'],
  X:['x.com','twitter.com'],TikTok:['tiktok.com']
 }
-function socialURL(value){
+function socialURL(value,n){
  const raw=(value||'').trim()
- if(!raw||/\s|\\/.test(raw)||/^(?!https?:)[a-z]+:/i.test(raw))return ''
- return url(raw)
-}
-function socialHandle(d,n,href){
- const u=new URL(href),parts=u.pathname.split('/').filter(Boolean)
- const slug=u.searchParams.get('id')||parts.at(-1)||u.hostname
- let handle=d[n+'_user']||slug
- try{handle=decodeURIComponent(handle)}catch{}
- return '@'+handle.replace(/^@+/,'')
+ if(!raw||/\s|\\/.test(raw))return ''
+ const href=url(raw)
+ if(!href)return ''
+ const u=new URL(href),host=u.hostname.replace(/^(www|m|mobile)\./,'')
+ if(!socialHosts[n]?.includes(host)||host==='youtu.be'||u.port)return ''
+ const path=u.pathname.replace(/\/+$/,'')
+ const rules={
+  Facebook:/^\/(?!share$|watch$|reels?$|groups$|events$|stories$|login$|photo$|photo.php$|posts$|marketplace$)(?:[\w.-]+|people\/[^/]+\/\d+)$/i,
+  Instagram:/^\/(?!p$|reels?$|stories$|explore$|accounts$)[\w.]+$/i,
+  LinkedIn:/^\/(company|in|school|showcase)\/[^/]+$/i,
+  YouTube:/^\/(?:@[^/]+|(?:channel|c|user)\/[^/]+)$/i,
+  X:/^\/(?!home$|search$|explore$|intent$|share$|i$)\w{1,15}$/i,
+  TikTok:/^\/@[\w.]+$/
+ }
+ if(!rules[n].test(path))return ''
+ let suffix=''
+ if(n==='Facebook'&&path.toLowerCase()==='/profile.php'){
+  const id=u.searchParams.get('id')
+  if(!/^\d+$/.test(id))return ''
+  suffix='?id='+id
+ }
+ return 'https://'+(host==='twitter.com'?'x.com':host)+path+suffix
 }
 function socialMissing(d,n){
- return d[n+'_status']!=='N/A'&&!socialURL(d[n+'_url'])
+ return d[n+'_status']!=='N/A'&&!socialURL(d[n+'_url'],n)
 }
+const smCopyIcon='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3h13v2"/></svg>'
 function socialCell(r,n){
- const d=r.data,href=socialURL(d[n+'_url']),state=d[n+'_status'],viewer=account?.me.role==='viewer'
- const label=esc(n+' for '+d.name),action='socialEdit:'+esc(r.id)+':'+n
- const status='<span class="smState" data-tone="'+tone(state)+'">'+esc(state||'Not recorded')+(viewer?'':' &#8964;')+'</span>'
- const edit=content=>viewer?content:'<button class="smEdit" aria-label="Edit '+label+'" data-a="'+action+'">'+content+'</button>'
- if(!href)return (viewer?'<span>—</span>':edit('+ Add link'))+(state?edit(status):'')
- return '<div class="smLink"><a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'" title="'+esc(href)+'">'+esc(socialHandle(d,n,href))+'</a>'+
- '<button aria-label="Copy '+label+'" title="Copy profile link" data-a="socialCopy:'+esc(r.id)+':'+n+'"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3h13v2"/></svg></button></div>'+edit(status)
+ const raw=r.data[n+'_url'],href=socialURL(raw,n)
+ const label=esc(n+' for '+r.data.name)
+ if(!href)return account?.me.role==='viewer'?'&mdash;':'<button class="smEdit" data-a="socialEdit:'+esc(r.id)+':'+n+'">'+(raw?'Review link':'+ Add link')+'</button>'
+ return '<div class="smLink"><a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'" title="'+esc(href)+'">'+esc(href.slice(8)).replace('/','/<wbr>')+'</a><button aria-label="Copy '+label+'" title="Copy profile link" data-a="socialCopy:'+esc(r.id)+':'+n+'">'+smCopyIcon+'</button></div>'
+}
+function smCompany(r){
+ const name=esc(r.data.name)
+ return '<div class="smCompany">'+businessLogo(r)+'<strong>'+name+'</strong>'+(account?.me.role==='viewer'?'':'<button title="Edit profile links" aria-label="Edit links for '+name+'" data-a="socialEdit:'+esc(r.id)+'"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg></button>')+'</div>'
 }
 function renderSocial(choice=tableSize()){
  const selected=filters.network?[filters.network]:nets
- const matches=(d,n)=>(!filters.state||d[n+'_status']===filters.state)&&(!filters.missing||socialMissing(d,n))
- const list=rows.filter(({data:d})=>[d.name,d.website,d.url,...selected.flatMap(n=>[d[n+'_url'],d[n+'_user']])].join(' ').toLowerCase().includes(query)&&
- selected.some(n=>matches(d,n))).map(r=>({r}))
+ const matches=(d,n)=>!filters.missing||socialMissing(d,n)
+ const list=rows.filter(({data:d})=>[d.name,d.website,d.url,...selected.map(n=>d[n+'_url'])].join(' ').toLowerCase().includes(query)&&
+ (!filters.company||d.name.toLowerCase().includes(filters.company.toLowerCase()))&&selected.some(n=>matches(d,n))).map(r=>({r}))
  activeGrid=gridLayout(nets,list)
  const order=activeGrid.columns.map(i=>nets[i-1]).filter(n=>selected.includes(n))
- activeGrid.social={order,matches}
+ activeGrid.social={order}
  const size=choice==='all'?Math.max(1,list.length):choice
  const max=Math.max(1,Math.ceil(list.length/size))
  num=Math.min(num,max)
- const totals=[0,0,0,0]
+ const totals=[list.length,0,0]
  for(const {r} of list)for(const n of selected){
-  if(!matches(r.data,n))continue
-  const state=r.data[n+'_status']
-  totals[0]++
-  if(state==='Active')totals[1]++
-  if(state==='Pending')totals[2]++
-  if(socialMissing(r.data,n))totals[3]++
+  if(socialURL(r.data[n+'_url'],n))totals[1]++
+  else if(socialMissing(r.data,n))totals[2]++
  }
- $('#subtitle').textContent=rows.length+' businesses'
- $('#cards').innerHTML=['Total profiles','Active','Pending','Missing links'].map((text,i)=>
- '<div class="smMetric" title="'+['Business and platform combinations','Recorded active statuses','Recorded pending statuses','No usable link, excluding N/A'][i]+'">'+icon([3,8,9,7][i])+'<div>'+text+'<b>'+totals[i]+'</b></div></div>').join('')
- const controls='<div class="smTools"><select aria-label="Platform" data-social="network">'+choices(nets,filters.network,'All platforms')+'</select>'+
- '<select aria-label="Account status" data-social="state">'+choices(options.Facebook_status,filters.state,'All statuses')+'</select>'+
+ $('#subtitle').textContent=''
+ $('#cards').innerHTML=['Businesses','Saved links','Missing links'].map((text,i)=>
+ '<div class="smMetric">'+icon([1,3,7][i])+'<div>'+text+'<b>'+totals[i]+'</b></div></div>').join('')
+ const controls='<div class="smTools"><input type="search" id="smSearch" aria-label="Search company" placeholder="Search company..." value="'+esc(filters.company||'')+'"><select aria-label="Platform" data-social="network">'+choices(nets,filters.network,'All platforms')+'</select>'+
  '<label><input type="checkbox" data-social="missing" '+(filters.missing?'checked':'')+'> Missing links only</label>'+
  (query||Object.values(filters).some(Boolean)?btn('Clear filters','socialReset','link'):'')+'<span></span>'+btn('Reorder','gridOrder')+btn('Import','import')+btn('Export Excel','export')+'</div>'
  const header=['Company',...order].map(name=>{
@@ -71,43 +81,72 @@ function renderSocial(choice=tableSize()){
   const mark=i?'<i aria-hidden="true" class="smIcon sm'+i+'">'+socialIcon(name)+'</i>':''
   return '<th scope="col" aria-sort="'+(sorted?(activeGrid.sort.dir===1?'ascending':'descending'):'none')+'">'+btn(mark+name+'<span>'+(sorted?(activeGrid.sort.dir===1?'↑':'↓'):'↕')+'</span>','gridSort:'+i,'gridSort')+'</th>'
  }).join('')
- const body=list.slice((num-1)*size,num*size).map(({r})=>'<tr><td><button class="smCompany" title="'+esc(r.data.name)+'" aria-label="View '+esc(r.data.name)+' profiles" data-a="view:'+esc(r.id)+':2">'+businessLogo(r)+'</button></td>'+
+ const body=list.slice((num-1)*size,num*size).map(({r})=>'<tr><td>'+smCompany(r)+'</td>'+
  order.map(n=>'<td>'+socialCell(r,n)+'</td>').join('')+'</tr>').join('')
  const tableHTML='<div class="scroll gridScroll smGrid"><table><thead><tr>'+header+'</tr></thead><tbody>'+body+'</tbody></table></div>'
  $('#panel').innerHTML=controls+(body?tableHTML:'<div class="empty">No matching businesses</div>')+tablePager(list.length,size,max,choice,'main',num,'businesses')
 
+ $('#smSearch').oninput=e=>{
+  const {value,selectionStart}=e.target
+  filters.company=value
+  num=1
+  renderSocial(choice)
+  $('#smSearch').focus()
+  $('#smSearch').setSelectionRange(selectionStart,selectionStart)
+ }
 }
-function editSocial(r,n){
- if(!r||!nets.includes(n)||account?.me.role==='viewer')return
- const dlg=document.createElement('dialog'),d=r.data,raw=d[n+'_url']||''
+function editSocial(r,focus){
+ if(!r||account?.me.role==='viewer')return
+ const dlg=document.createElement('dialog'),d=r.data
  dlg.id='socialEditor'
  dlg.setAttribute('aria-labelledby','smTitle')
- dlg.innerHTML='<form><h2 id="smTitle">'+(raw?'Edit ':'Add ')+n+' link</h2><p>'+esc(d.name)+'</p>'+
- '<label>Profile URL<input autofocus type="text" inputmode="url" name="profile" placeholder="https://www.'+socialHosts[n][0]+'/…" value="'+esc(raw)+'"></label>'+
- '<label>Username (optional)<input name="handle" value="'+esc(d[n+'_user'])+'" placeholder="Use profile URL"></label>'+
- '<label>Status<select name="state">'+choices(options[n+'_status'],d[n+'_status'],'Not recorded')+'</select></label>'+
- '<p role="alert"></p><div class="row">'+(raw?'<button type="button" class="red" id="smRemove">Remove link</button>':'')+'<span></span><button type="button" id="smCancel">Cancel</button><button class="blue">Save</button></div></form>'
+ dlg.innerHTML='<form><div class="row"><h2 id="smTitle">Edit profile links</h2><span></span><button type="button" id="smClose" aria-label="Close">&times;</button></div>'+
+ '<div class="smIdentity">'+businessLogo(r)+'<strong>'+esc(d.name)+'</strong><output></output></div><progress max="'+nets.length+'"></progress>'+
+ nets.map((n,i)=>'<div class="smField"><label for="sm'+i+'"><i class="smIcon sm'+(i+1)+'">'+socialIcon(n)+'</i>'+n+'</label>'+
+ '<input id="sm'+i+'" name="'+n+'" inputmode="url" placeholder="Paste profile URL" value="'+esc(d[n+'_url']||'')+'">'+
+ '<button type="button" aria-label="Copy '+n+' link">'+smCopyIcon+'</button><a target="_blank" rel="noopener noreferrer" aria-label="Open '+n+' profile">&#8599;</a></div>').join('')+
+ '<p role="alert"></p><button type="button" id="smAll">Copy all links</button><div class="row"><span></span><button type="button" id="smCancel">Cancel</button><button class="blue">Save changes</button></div></form>'
  document.body.append(dlg)
  const form=dlg.querySelector('form'),fields=form.elements
  dlg.onclose=()=>{if(dlg.contains(toast))document.body.append(toast);dlg.remove()}
- dlg.querySelector('#smCancel').onclick=()=>dlg.close()
- if(raw)dlg.querySelector('#smRemove').onclick=()=>{fields.profile.value='';fields.handle.value='';fields.state.value='Missing';fields.profile.focus()}
+ $('#smClose').onclick=$('#smCancel').onclick=()=>dlg.close()
+ function update(){
+  const links=[],bad=[]
+  for(const n of nets){
+   const input=fields[n],href=socialURL(input.value,n)
+   const button=input.nextElementSibling,a=button.nextElementSibling
+   button.disabled=!href
+   button.onclick=()=>copy(href)
+   if(href){links.push(href);a.href=href}
+   else a.removeAttribute('href')
+   const invalid=!!input.value.trim()&&!href
+   input.setAttribute('aria-invalid',String(invalid))
+   if(invalid)bad.push(n)
+  }
+  form.querySelector('progress').value=links.length
+  form.querySelector('output').textContent=links.length+' of '+nets.length+' links added'
+  form.querySelector('[role=alert]').textContent=bad.length?'Check profile URLs for '+bad.join(', ')+'. Use direct profile links.':''
+  $('#smAll').disabled=!links.length
+  $('#smAll').onclick=()=>copy(links.join('\n'))
+ }
+ form.oninput=update
  form.onsubmit=async event=>{
   event.preventDefault()
   if(busy)return
-  const value=fields.profile.value.trim(),href=socialURL(value),state=fields.state.value
-  const error=msg=>dlg.querySelector('[role=alert]').textContent=msg
-  if(value){
-   const host=href&&new URL(href).hostname
-   if(!host||!socialHosts[n].some(domain=>host===domain||host.endsWith('.'+domain)))return error('Enter a valid '+n+' profile URL.')
-   if(state==='Missing'||state==='N/A')return error('Choose a status that matches the saved link.')
-  }
   const next=structuredClone(r)
-  next.data[n+'_url']=href
-  next.data[n+'_user']=fields.handle.value.trim()
-  next.data[n+'_status']=state
-  next.data[n+'_Date']=today()
+  for(const n of nets){
+   const raw=fields[n].value.trim(),href=socialURL(raw,n)
+   if(raw&&!href){
+    if(raw===(d[n+'_url']||'').trim())continue
+    update();fields[n].focus();return
+   }
+   if(href===(d[n+'_url']||''))continue
+   next.data[n+'_url']=href
+   next.data[n+'_Date']=today()
+  }
   if(await save([next])){document.body.append(toast);dlg.close()}
  }
+ update()
  dlg.showModal()
+ fields[focus||nets[0]].focus()
 }

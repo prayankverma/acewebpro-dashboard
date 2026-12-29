@@ -9,10 +9,9 @@ function sectionWorkbook(grid){
   return reportData(list.map(item=>item.r),[page===1?0:3]).data
  }
  if(page===3){
-  const {order,matches}=grid.social
-  const keys=order.flatMap(n=>Object.keys(groups.find(([title])=>title===n)[1]).map(k=>[n,k]))
-  return [['Company',...keys.map(([n,k])=>n+' / '+labels[k])],
-   ...list.map(({r})=>[r.data.name,...keys.map(([n,k])=>matches(r.data,n)?r.data[k]??'':'')])]
+  const {order}=grid.social
+  return [['Company',...order.map(n=>n+' / '+labels[n+'_url'])],
+   ...list.map(({r})=>[r.data.name,...order.map(n=>socialURL(r.data[n+'_url'],n)||r.data[n+'_url']||'')])]
  }
  if(![0,2,5,7,9,11].includes(page))throw Error('Open a tracker to export its records.')
  const order=[0,...columns]
@@ -72,9 +71,9 @@ function importSocialRows(headers,lines){
    if(!value)return
    if(key.endsWith('_Date')&&/^\d+$/.test(value))value=new Date((Number(value)-25569)*day).toISOString().slice(0,10)
    if(key.endsWith('_url')){
-    const network=key.split('_')[0],href=socialURL(value)
-    const host=href?new URL(href).hostname:''
-    if(!socialHosts[network].some(d=>host===d||host.endsWith('.'+d)))throw Error('Check '+network+' URL for '+line[0])
+    const network=key.split('_')[0]
+    value=socialURL(value,network)
+    if(!value)throw Error('Check '+network+' profile URL for '+line[0])
    }
    changes.push([key,value])
   })

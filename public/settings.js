@@ -249,8 +249,8 @@ function bindReplyPanel(){
    '<label>Subject<input name="subject" required maxlength="180"></label><label>Message<textarea name="message" rows="9" required maxlength="4000"></textarea></label>'+
    '<p>Use {name} for the customer and {business} for your business. Missing names use “there”.</p><button class="blue">Save settings</button></form>'+
    '<section class="setCard"><h2>Email preview</h2><p>From '+esc(sender)+'</p><p>Replies go to '+esc(d.email||sender)+'</p><div class="replySample">'+(row.logo?businessLogo(row):'')+'<h3></h3><p></p><div>'+esc([d.email,d.phone,d.website].filter(Boolean).join(' · '))+'</div></div></section></div>'+
-   '<section class="setCard"><div class="setLine"><h2>Recent emails</h2><button id="replyReload">Refresh</button></div><p>Last 30 attempts. Sent means the SMTP server accepted the message.</p><div class="replyLog">'+
-   (log.map((entry,i)=>'<div><span>'+esc(entry.email)+'</span><span>'+esc(new Date(entry.updated*1000).toLocaleString())+'</span><b class="reply'+esc(entry.state)+'">'+esc(entry.state)+'</b><span>'+(entry.state==='Failed'&&ready&&rule.enabled?'<button data-retry="'+i+'">Retry</button>':'')+'</span></div>').join('')||'<p>No emails sent yet.</p>')+'</div></section>'
+   '<section class="setCard"><div class="setLine"><h2>Recent emails</h2><button id="replyReload">Refresh</button></div><p>Last 30 email records, including skipped replies. Sent means the SMTP server accepted the message.</p><div class="replyLog">'+
+   (log.map((entry,i)=>'<div><span>'+esc(entry.email)+'</span><span>'+esc(new Date(entry.updated*1000).toLocaleString())+'</span><b class="reply'+esc(entry.state)+'">'+esc(entry.state)+'</b><span>'+(entry.state==='Failed'&&ready&&rule.enabled?'<button data-retry="'+i+'">Retry</button>':'')+'</span></div>').join('')||'<p>No email records found.</p>')+'</div></section>'
   const form=editor.querySelector('form'),fields=form.elements
   fields.subject.value=rule.subject
   fields.message.value=rule.message

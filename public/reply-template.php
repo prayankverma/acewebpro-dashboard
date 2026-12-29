@@ -81,11 +81,15 @@ function replyMarkup(array $brand,string $body):string {
     if($brand['reply']){
         $contacts[]=['Email us','&#9993;','mailto:'.$brand['reply'],$brand['reply']];
     }
+    if($website){
+        $domain=preg_replace('/^www\./i','',parse_url($website,PHP_URL_HOST));
+        $contacts[]=['Visit website','&#127760;',$website,$domain];
+    }
     $contact='';
     if($contacts){
         $contact='<tr><td align="center" style="background:#f5f7fa;border-top:1px solid #e5eaf1;padding:8px 10px;font-size:0">';
         foreach($contacts as [$label,$symbol,$href,$value]){
-            $contact.='<a href="'.$e($href).'" aria-label="'.$label.' '.$e($value).'" style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;padding:9px 12px;font:bold 14px/22px Arial,sans-serif;color:'.$color.';text-decoration:none;overflow-wrap:anywhere;word-break:break-word">'
+            $contact.='<a href="'.$e($href).'" aria-label="'.$label.' '.$e($value).'" style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;padding:9px 6px;font:bold 13px/22px Arial,sans-serif;color:'.$color.';text-decoration:none;overflow-wrap:anywhere;word-break:break-word">'
                 .'<span aria-hidden="true" style="font:18px/22px Arial,sans-serif;vertical-align:middle">'.$symbol.'</span>&nbsp;'.$e($value).'</a>';
         }
         $contact.='</td></tr>';

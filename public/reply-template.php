@@ -83,30 +83,27 @@ function replyMarkup(array $brand,string $body):string {
     }
     $contact='';
     if($contacts){
-        $contact='<tr><td style="padding:0 6% 24px"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f5f7fa;border:1px solid #e0e6ed;border-radius:12px">';
-        foreach($contacts as $i=>[$label,$symbol,$href,$value]){
-            $line=$i?'border-top:1px solid #dce3ec;':'';
-            $contact.='<tr><td width="46" align="center" style="'.$line.'font:22px Arial;color:'.$color.'">'.$symbol.'</td>'
-                .'<td style="'.$line.'padding:0 12px 0 0"><a href="'.$e($href).'" style="display:block;padding:12px 0;text-decoration:none;color:'.$color.'">'
-                .'<span style="display:block;color:#111;font:13px/18px Arial,sans-serif">'.$label.'</span>'
-                .'<strong style="display:block;font:bold 16px/23px Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word">'.$e($value).'</strong></a></td></tr>';
+        $contact='<tr><td align="center" style="background:#f5f7fa;border-top:1px solid #e5eaf1;padding:8px 10px;font-size:0">';
+        foreach($contacts as [$label,$symbol,$href,$value]){
+            $contact.='<a href="'.$e($href).'" aria-label="'.$label.' '.$e($value).'" style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;padding:9px 12px;font:bold 14px/22px Arial,sans-serif;color:'.$color.';text-decoration:none;overflow-wrap:anywhere;word-break:break-word">'
+                .'<span aria-hidden="true" style="font:18px/22px Arial,sans-serif;vertical-align:middle">'.$symbol.'</span>&nbsp;'.$e($value).'</a>';
         }
-        $contact.='</table></td></tr>';
+        $contact.='</td></tr>';
     }
     $message=nl2br($e($body),false);
     $year=date('Y');
     return <<<HTML
 <div style="background:#eef2f6;padding:20px 8px">
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:auto;background:white;border-radius:14px;border-top:5px solid $color;color:#111;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere">
-<tr><td align="center" style="padding:24px;border-bottom:1px solid #e1e5ea;font:bold 22px Arial;color:$color">$logo</td></tr>
-<tr><td align="center" style="padding:24px 6%">
+<tr><td align="center" style="padding:18px;border-bottom:1px solid #e1e5ea;font:bold 22px Arial;color:$color">$logo</td></tr>
+<tr><td align="center" style="padding:20px 6% 24px">
 <div style="width:46px;line-height:46px;border-radius:50%;background:#dcf6e4;color:#116238;font-size:26px;font-weight:bold;margin:auto">&#10003;</div>
-<h1 style="font:bold 26px/1.25 Arial,sans-serif;letter-spacing:-0.5px;margin:14px 0 22px">Thank you for reaching out!</h1>
+<h1 style="font:bold 24px/1.25 Arial,sans-serif;letter-spacing:-0.5px;margin:12px 0 18px">Thank you for reaching out!</h1>
 <div data-reply-body style="text-align:left;line-height:1.65;margin-bottom:22px;white-space:normal">$message</div>
 $cta
 </td></tr>
 $contact
-<tr><td align="center" style="border-top:1px solid #e1e5ea;padding:14px 8px 18px;font-size:14px">
+<tr><td align="center" style="border-top:1px solid #e1e5ea;padding:12px 8px 16px;font-size:13px">
 <div>$links</div><div style="padding-top:6px;font-size:12px">&copy; $year $name</div>
 </td></tr></table></div>
 HTML;

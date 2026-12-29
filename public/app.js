@@ -191,13 +191,13 @@ function render(){
  document.body.classList.toggle('portfolio',page===1)
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
- $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare business records with Google Business Profiles','Based on saved statuses and dates','Dashboard preferences and integrations','Renewals and certificates',null,'Saved field changes across current businesses','Manage team access','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop','MetForm leads by business'][page];
+ $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare business records with Google Business Profiles','Based on saved statuses and dates','Dashboard preferences and integrations','Renewals and certificates',null,'Saved field changes across current businesses','Manage team members and access.','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop','MetForm leads by business'][page];
  $('nav').innerHTML=[0,1,2,13,11,12,3,4,7,...(isOwner()?[14]:[]),5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===(isOwner()?14:5)?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').textContent=page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  $('#search').hidden=page===14
  if(page===4){renderGBP();return}
@@ -404,9 +404,9 @@ document.onchange=e=>{
 };
 $('#file').onchange=async e=>{try{let items=await importBook(e.target.files[0]);if(confirm('Import '+items.length+' businesses, replacing fields on '+items.filter(r=>r.rev).length+' existing records?'))await save(items)}catch(err){notify(err.message)}finally{e.target.value=''}};
 $('#menu').onclick=()=>document.body.classList.toggle('fold');
-$('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page===6)go(0);else render()};
+$('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page===6||page===10)go(0);else render()};
 $('#bell').onclick=()=>go(5);
-$('#add').onclick=()=>{if([2,3,4].includes(page))return;if(page===7)return domainForm();draft=newRow();tab=0;show()};
+$('#add').onclick=()=>{if(page===10)return addTeamUser();if([2,3,4].includes(page))return;if(page===7)return domainForm();draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
 if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{
  if(!ok)return

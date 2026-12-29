@@ -55,10 +55,69 @@ function usersPage(){
  const {members,owner,mail}=account
  const fields='<label>Full name<input name=name maxlength=100 required></label><label>Email address<input name=email type=email maxlength=190 required></label>'
  if(!owner)return accountForm('claim','Register your administrator account','<p>Choose your email carefully. It will receive reset codes. Your current admin password will stop working once saved.</p><div class=fields>'+fields+'<label>Current admin password<input type=password name=password required autocomplete=current-password></label>'+newPass()+'</div>','Register owner')
- const add=accountForm('addUser','Add user','<p>All members can view and export all businesses. Editors can also add and edit records. Only you can delete records and manage access.</p><div class=fields>'+fields+'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label></div><p>Users sign in by email OTP or set their first password using Forgot password. Adding a user sends no email.</p>','Add user')
- const list=table(['User','Email','Access','Status','Last login','Actions'],members.map((u,i)=>[esc(u.display_name),esc(u.email),esc(u.level_name),+u.enabled?'Active':'Disabled',+u.last_login?date(u.last_login*1000):'—',btn('Edit','editUser:'+i,'link')+(u.level_name==='owner'?'You':(+u.enabled?btn('Notify','notice:'+i,'link'):'')+btn(+u.enabled?'Disable':'Enable','toggle:'+i,'link'))]))
- return (mail?add:'<div class=pad>Connect the notification mailbox in '+btn('Settings','go:6','link')+' to add users.</div>')+'<div class=pad><h2>Team members ('+members.length+')</h2></div>'+list
+ $('#add').hidden=!mail
+ $('#cards').innerHTML=teamStats(members)
+ return '<section class="teamPanel">'+(mail?'':'<div class=pad>Connect the notification mailbox in '+btn('Settings','go:6','link')+' to add users.</div>')+
+ '<div class="teamTools"><h2 id="teamCount">Team members ('+members.length+')</h2>'+
+ '<input type="search" id="teamQuery" placeholder="Search name or email" aria-label="Search name or email">'+
+ '<select id="teamRole" aria-label="Filter by role"><option value="">All roles</option><option value="owner">Owner</option><option value="editor">Editor</option><option value="viewer">Viewer</option></select>'+
+ '<select id="teamStatus" aria-label="Filter by status"><option value="">All statuses</option><option value="active">Active</option><option value="disabled">Disabled</option><option value="never">Never logged in</option></select></div>'+
+ '<div id="teamResults">'+teamTable(members.map((u,i)=>({u,i})))+'</div></section>'
 }
+function addTeamUser(){
+ if(!isOwner()||!account.owner||!account.mail)return
+ const fields='<label>Full name<input name=name maxlength=100 required></label><label>Email address<input name=email type=email maxlength=190 required></label>'
+ const add=accountForm('addUser','Add user','<p>All members can view and export all businesses. Editors can also add and edit records. Only you can delete records and manage access.</p><div class=fields>'+fields+'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label></div><p>Users sign in by email OTP or set their first password using Forgot password. Adding a user sends no email.</p>','Add user')
+ drawer.innerHTML='<header><h2>New team member</h2><span></span>'+btn('&times;','close')+'</header>'+add
+ drawer.showModal()
+ drawer.scrollTop=0
+ drawer.querySelector('[name=name]').focus()
+}
+function teamIcon(path){
+ return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
+}
+function teamStats(members){
+ const active=members.filter(u=>+u.enabled).length
+ const circle='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 '
+ return [
+  ['Total users',members.length,'blue','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M17 4q6 4 0 8M19 15q3 1 3 6'],
+  ['Active users',active,'green',circle+'M8 12l3 3 5-6'],
+  ['Never logged in',members.filter(u=>!+u.last_login).length,'amber',circle+'M12 6v6l4 2'],
+  ['Disabled users',members.length-active,'red',circle+'M5 5l14 14']
+ ].map(([title,count,color,path])=>'<div class="teamStat"><span data-tone="'+color+'">'+teamIcon(path)+'</span><div>'+title+'<b>'+count+'</b></div></div>').join('')
+}
+function teamTable(items){
+ if(!items.length)return '<p class="pad" role="status">No users match these filters.</p>'
+ return table(['User','Role','Status','Last login','Actions'],items.map(({u,i})=>{
+  const self=u.level_name==='owner',active=!!+u.enabled,name=esc(u.display_name)
+  const initials=esc(u.display_name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())
+  const user='<div class="teamIdentity"><span data-tone="'+(self?'purple':['blue','green','amber'][i%3])+'">'+initials+'</span><div><b>'+name+'</b>'+(self?' <span class="teamBadge" data-tone="blue">You</span>':'')+'<div>'+esc(u.email)+'</div></div></div>'
+  const role='<span class="teamBadge" data-tone="'+(self?'purple':u.level_name==='editor'?'blue':'gray')+'">'+esc(u.level_name)+'</span>'
+  const status='<span class="teamBadge" data-tone="'+(active?'green':'red')+'">&#9679; '+(active?'Active':'Disabled')+'</span>'
+  const edit='<button type="button" aria-label="Edit '+name+'" data-a="editUser:'+i+'">'+teamIcon('M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4')+'</button>'
+  const more=self?'':'<button type="button" aria-label="Actions for '+name+'" popovertarget="teamMenu'+i+'">&#8226;&#8226;&#8226;</button><div popover id="teamMenu'+i+'" class="teamMenu">'+(active?btn('Notify','notice:'+i):'')+btn(active?'Disable':'Enable','toggle:'+i)+'</div>'
+  return [user,role,status,+u.last_login?date(u.last_login*1000):'Never logged in','<div class="teamActions">'+edit+more+'</div>']
+ }))
+}
+function filterTeam(){
+ const term=$('#teamQuery').value.trim().toLowerCase(),role=$('#teamRole').value,status=$('#teamStatus').value
+ const items=account.members.map((u,i)=>({u,i})).filter(({u})=>
+  (!role||u.level_name===role)&&(!status||(status==='never'?!+u.last_login:!!+u.enabled===(status==='active')))&&
+  (u.display_name+' '+u.email).toLowerCase().includes(term))
+ $('#teamCount').textContent='Team members ('+items.length+')'
+ $('#teamResults').innerHTML=teamTable(items)
+}
+document.addEventListener('input',e=>{if(e.target.id==='teamQuery')filterTeam()})
+document.addEventListener('change',e=>{if(['teamRole','teamStatus'].includes(e.target.id))filterTeam()})
+document.addEventListener('click',e=>{
+ const button=e.target.closest('.teamActions [popovertarget]')
+ if(button){
+  const menu=button.popoverTargetElement,rect=button.getBoundingClientRect()
+  menu.style.right=Math.max(8,innerWidth-rect.right)+'px'
+  menu.style.top=(rect.bottom+110>innerHeight?Math.max(8,rect.top-104):rect.bottom+4)+'px'
+ }
+ e.target.closest('.teamMenu button')?.parentElement.hidePopover()
+})
 function messageForm(i){
  const u=account.members[i]
  drawer.innerHTML='<form class=people data-op=notifyUser><h2>Send notification</h2><label>To<input type=email readonly name=email value="'+esc(u.email)+'"></label><label>Message<textarea name=message rows=8 required maxlength=3500>Sign in at https://workspace.acewebpro.com/ with this email. Choose email OTP or use Forgot password to create a password.</textarea></label>'+btn('Cancel','close')+' <button class=blue>Send email</button></form>'

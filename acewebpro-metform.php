@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.7.0
+ * Version: 1.8.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -120,10 +120,45 @@ add_action('transition_post_status',function($new,$old,$post){
     if($new==='publish'&&$old!=='publish'&&$post->post_type==='metform-form')ace_mf_repair((int)$post->ID,ace_mf_config());
 },20,3);
 
-function ace_mf_detect($id){
-    $tree=get_post_meta($id,'_elementor_data',true);
+// Native builder forms can store their field tree separately from Elementor.
+function ace_mf_builder_fields($id){
+    $sources=[get_post_field('post_content',$id,'raw')];
+    foreach(get_post_custom_keys($id)?:[] as $meta){
+        if(preg_match('/(?:metform|mfb|mf_|form_data|form_builder)/i',$meta)
+            &&!preg_match('/mail|integration|credential|notification|webhook|backup/i',$meta)){
+            $sources[]=get_post_meta($id,$meta,true);
+        }
+    }
+    $fields=[];
+    $visit=function($node,$depth=0)use(&$visit,&$fields){
+        if($depth>32||count($fields)>=150)return;
+        if(is_string($node)&&in_array(substr(ltrim($node),0,1),['[','{'],true))$node=json_decode($node,true);
+        if(!is_array($node))return;
+        $props=$node;
+        foreach(['data','settings','attrs','attributes','props','field','config'] as $group){
+            if(is_array($node[$group]??null))$props=$node[$group]+$props;
+        }
+        $name=$props['mf_input_name']??$props['fieldName']??$props['inputName']??$props['field_name']??$props['name']??'';
+        $label=$props['mf_input_label']??$props['fieldLabel']??$props['inputLabel']??$props['field_label']??$props['label']??'';
+        $type=$props['fieldType']??$props['inputType']??$props['type']??$props['widgetType']??'';
+        if(is_string($name)&&is_string($label)&&is_string($type)&&$name!==''&&$label!==''
+            &&!ace_mf_sensitive(ace_mf_normalize($type))){
+            $kind=preg_replace('/^(?:mfb?|input)[_-]/i','',$type);
+            if(!preg_match('/^(?:text|email|firstname|lastname|name|tel|phone|textarea|select|checkbox|radio|number|date|time|url|address|multi-select)$/i',$kind)
+                &&in_array($kind,['','field','input','element'],true)&&strpos($name,'mf-')===0)$kind=substr($name,3);
+            $fields[]=['widgetType'=>'mf-'.strtolower($kind),'settings'=>['mf_input_name'=>$name,'mf_input_label'=>$label]];
+        }
+        foreach($node as $key=>$child){
+            if(is_array($child)||in_array($key,['fields','elements','children','content','formData'],true))$visit($child,$depth+1);
+        }
+    };
+    foreach($sources as $source)$visit($source);
+    return $fields;
+}
+function ace_mf_detect($id,$builder=false){
+    $tree=$builder?ace_mf_builder_fields($id):get_post_meta($id,'_elementor_data',true);
     if(is_string($tree))$tree=json_decode($tree,true);
-    if(!is_array($tree))return [];
+    if(!is_array($tree))$tree=[];
     $tree=array_reverse($tree);
     $labels=[];
     while($tree){
@@ -133,7 +168,7 @@ function ace_mf_detect($id){
             foreach(array_reverse($node['elements']) as $child)$tree[]=$child;
         }
         $type=$node['widgetType']??'';
-        if(!preg_match('/^mf-(text|name|text-input|first-name|last-name|email|tel|telephone|phone|number|textarea|select|multi-select|checkbox|radio|date|time|url|dropdown|country|address|switch|range|rating|list|date-picker|time-picker|terms-and-conditions|acceptance|gdpr-consent|consent|toggle|color-picker|multiple-select|multi-checkbox|yes-no|repeater|star-rating|image-select|input-text|input-email|input-telephone)$/',$type))continue;
+        if(!preg_match('/^mf-(text|name|firstname|lastname|text-input|first-name|last-name|email|tel|telephone|phone|number|textarea|select|multi-select|checkbox|radio|date|time|url|dropdown|country|address|switch|range|rating|list|date-picker|time-picker|terms-and-conditions|acceptance|gdpr-consent|consent|toggle|color-picker|multiple-select|multi-checkbox|yes-no|repeater|star-rating|image-select|input-text|input-email|input-telephone)$/',$type))continue;
         $settings=$node['settings']??[];
         $raw=$settings['mf_input_name']??$type;
         if(!is_string($raw)||$raw===''||ace_mf_sensitive(ace_mf_normalize($raw)))continue;
@@ -150,7 +185,7 @@ function ace_mf_detect($id){
         if(ace_mf_sensitive($check)||preg_match('/birth|health|religion|race|gender|insurance|nationality|ethnicity|taxid|licen[cs]e|socialsecurity|socialinsurance|^sin$/',$check))continue;
         $labels[$raw]=wp_html_excerpt($label,80);
     }
-    return $labels;
+    return !$labels&&!$builder?ace_mf_detect($id,true):$labels;
 }
 function ace_mf_label_key($label){
     return preg_replace('/^(?:please)?(?:enter|type|provide|select|choose)?(?:your)?/','',ace_mf_normalize($label));
@@ -216,6 +251,11 @@ function ace_mf_map($id,$data,$c){
         }
     }
     $labels=ace_mf_detect($id);
+    // Legacy shortcode #123 has a generic text key. Never apply its captions to other sites.
+    if(!$labels&&!empty($c['auto_answers'])&&(int)$id===123
+        &&in_array(strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST)),['acewebpro.com','www.acewebpro.com'],true)){
+        $labels=['mf-firstname'=>'Name','mf-email'=>'Email','mf-text'=>'Service','mf-textarea'=>'Write Message'];
+    }
     foreach(ace_mf_fields() as $field=>$default){
         if($lead[$field]!==''||$c[$field]===''||($c['overrides'][$id][$field]??'')!=='')continue;
         $aliases=array_map('ace_mf_label_key',explode(',',$c[$field]));

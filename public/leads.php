@@ -18,7 +18,9 @@ function receiveLead(PDO $p,array $b,string $key):void {
     limitAuth($p,'lead:'.$id,60,60);
     $event=$b['event']??'';
     $stamp=(int)($b['stamp']??0);
-    if(!is_string($event)||!preg_match('/^[a-f0-9-]{36}$/D',$event)||$stamp<time()-604800||$stamp>time()+300)fail('Invalid event');
+    $replay=isset($b['saved_stamp'])&&($b['plugin']??'')==='MetForm';
+    $eventPattern=$replay?'/^saved-[a-f0-9]{36}$/D':'/^[a-f0-9-]{36}$/D';
+    if(!is_string($event)||!preg_match($eventPattern,$event)||$stamp<time()-604800||$stamp>time()+300)fail('Invalid event');
     $data=[];
     foreach(['name'=>200,'email'=>254,'phone'=>60,'message'=>65000,'service'=>250,'form'=>160,'source'=>500] as $field=>$max){
         $v=$b[$field]??'';
@@ -36,13 +38,48 @@ function receiveLead(PDO $p,array $b,string $key):void {
     }
     if(($b['form_answers']??false)===true && $data['extra'])$data['form_answers']=true;
     if(!$data['phone']&&!$data['email']&&!$data['message']&&!$data['extra'])fail('Check contact field mapping');
+    $eventId=hash('sha256',$id.'|'.$event);
+    if($replay){
+        $stamp=(int)$b['saved_stamp'];
+        if($stamp<946684800||$stamp>time()+300||!$data['form'])fail('Invalid saved entry');
+        $data['saved_event']=$eventId;
+        // Preserve the original event ID so important/spam marks stay attached.
+        $matches=[];
+        foreach(sqlRun($p,'SELECT event_id,payload FROM ace_leads WHERE business=? AND stamp BETWEEN ? AND ?',[$id,$stamp-120,$stamp+120]) as $row){
+            $old=json_decode($row['payload'],true);
+            if(!is_array($old))continue;
+            if(($old['saved_event']??'')===$eventId){$matches=[$row['event_id']=>$row['payload']];break;}
+            if(isset($old['saved_event'])||($old['plugin']??'')!=='MetForm'||($old['form']??'')!==$data['form'])continue;
+            $same=0;
+            foreach(['email','phone','message','name'] as $key){
+                if(($old[$key]??'')===''||$data[$key]==='')continue;
+                if($old[$key]!==$data[$key])continue 2;
+                $same++;
+            }
+            if($same>=2&&(($data['email']!==''&&$data['email']===($old['email']??''))||($data['phone']!==''&&$data['phone']===($old['phone']??''))))$matches[$row['event_id']]=$row['payload'];
+        }
+        if(count($matches)>1)fail('Multiple matching entries');
+        if($matches){
+            $eventId=key($matches);
+            $old=json_decode($matches[$eventId],true);
+            foreach(['name','email','phone','message','service'] as $key)if($data[$key]==='')$data[$key]=$old[$key]??'';
+            $data['source']=$old['source']??$data['source'];
+            $data['extra']+=($old['extra']??[]);
+            if(!empty($old['form_answers']))$data['form_answers']=true;
+        }
+    }
     $payload=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR);
     if(strlen($payload)>65000)fail('Entry too large');
-    $eventId=hash('sha256',$id.'|'.$event);
+    if($replay&&$matches){
+        sqlRun($p,'UPDATE ace_leads SET payload=? WHERE business=? AND event_id=? AND payload=?',[$payload,$id,$eventId,$matches[$eventId]]);
+        $stored=sqlRun($p,'SELECT payload FROM ace_leads WHERE business=? AND event_id=?',[$id,$eventId])->fetchColumn();
+        if($stored!==$payload)fail('Entry changed. Retry sync.');
+        reply(['accepted'=>true,'synced'=>true]);
+    }
     $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'ON DUPLICATE KEY UPDATE event_id=event_id':'ON CONFLICT(event_id) DO NOTHING';
     sqlRun($p,"INSERT INTO ace_leads(event_id,business,stamp,payload) VALUES(?,?,?,?) $tail",
         [$eventId,$id,$stamp,$payload]);
-    reply(['accepted'=>true]);
+    reply(['accepted'=>true,'synced'=>$replay]);
 }
 
 function leadDashboard(PDO $p,string $op,array $b):void {

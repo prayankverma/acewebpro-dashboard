@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.9.1
+ * Version: 1.10.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -342,6 +342,23 @@ function ace_mf_source(){
 add_action('admin_menu',function(){
     add_options_page('AceWebPro Leads','AceWebPro Leads','manage_options','ace-mf','ace_mf_settings');
 });
+// Explicit admin replay uses only this published form's stored answers.
+function ace_mf_import_entry($entry,$c){
+    if(!$entry||get_post_type($entry)!=='metform-entry'||in_array(get_post_status($entry),['trash','auto-draft'],true))return false;
+    $id=(int)get_post_meta($entry,'metform_entries__form_id',true);
+    if(!ace_mf_enabled($id,$c)||get_post_type($id)!=='metform-form'||get_post_status($id)!=='publish')return false;
+    $data=get_post_meta($entry,'metform_entries__form_data',true);
+    if(is_string($data))$data=json_decode($data,true);
+    $stamp=(int)get_post_time('U',true,$entry);
+    if(!$stamp||!is_array($data)||!$data)return false;
+    foreach(array_keys($data) as $field){
+        if(preg_match('/password|passwd|passcode|creditcard|cardnumber|cvv|cvc|bankaccount|^otp$/',ace_mf_normalize($field)))return false;
+    }
+    $event='saved-'.substr(hash('sha256',home_url('/').'|'.$id.'|'.$entry),0,36);
+    $lead=ace_mf_map($id,$data,$c)+['plugin'=>'MetForm','form_id'=>$id,'event'=>$event,
+        'saved_stamp'=>$stamp,'stamp'=>time(),'form'=>get_the_title($id).' #'.$id,'source'=>home_url('/')];
+    return ace_mf_send($lead,3,hash('sha256',$c['key']));
+}
 function ace_mf_settings(){
     if(!current_user_can('manage_options'))return;
     $c=ace_mf_config();
@@ -387,7 +404,24 @@ function ace_mf_settings(){
             echo '<div class="notice notice-success"><p>Settings saved.</p></div>';
         }
     }
-    echo '<div class="wrap"><h1>AceWebPro Leads</h1><p>Last delivery: '.esc_html(get_option('ace_mf_delivery','None yet')).'</p><form method="post">';
+    if(isset($_POST['ace_import_entry'])){
+        check_admin_referer('ace_import_entry');
+        $ok=ace_mf_import_entry(absint($_POST['entry_id']??0),$c);
+        echo $ok?'<div class="notice notice-success"><p>Saved entry synced. Check its original date in the dashboard.</p></div>'
+            :'<div class="notice notice-error"><p>Could not sync. Check the entry ID, enabled forms, dashboard version and connection.</p></div>';
+    }
+    echo '<div class="wrap"><h1>AceWebPro Leads</h1><h2>Sync saved MetForm entry</h2>
+        <form method="post"><label>Entry ID <input type="number" name="entry_id" min="1" required list="ace-recent"></label>
+        <datalist id="ace-recent">';
+    foreach(get_posts(['post_type'=>'metform-entry','post_status'=>'any','numberposts'=>30]) as $recent){
+        $fid=(int)get_post_meta($recent->ID,'metform_entries__form_id',true);
+        if(ace_mf_enabled($fid,$c))echo '<option value="'.(int)$recent->ID.'">Form #'.$fid.' · '.esc_html($recent->post_date).'</option>';
+    }
+    echo '</datalist>';
+    wp_nonce_field('ace_import_entry');
+    submit_button('Sync saved entry','secondary','ace_import_entry',false);
+    echo '<p>Select a recent entry or enter its WordPress entry ID, not the form ID. Uses saved capture settings. No notification email is sent.</p></form>';
+    echo '<p>Last delivery: '.esc_html(get_option('ace_mf_delivery','None yet')).'</p><form method="post">';
     wp_nonce_field('ace_mf_settings');
     echo '<p><label>Company key '.(empty($c['key'])?'(required)':'(saved, leave blank to keep)').'<br><input class="regular-text" type="password" autocomplete="new-password" name="ace_key"></label></p>';
     echo '<h2>MetForm coverage</h2><select name="mode" aria-label="Form coverage">';
@@ -511,6 +545,7 @@ function ace_mf_send($lead,$attempt,$fingerprint){
     ]);
     $ok=!is_wp_error($response)&&wp_remote_retrieve_response_code($response)===200
         &&!empty(json_decode(wp_remote_retrieve_body($response),true)['accepted']);
+    if(isset($lead['saved_stamp']))return $ok&&!empty(json_decode(wp_remote_retrieve_body($response),true)['synced']);
     $status=$ok?(empty($lead['name'])?'Delivered without a name. Check Name mapping on form #'.(int)$lead['form_id'].'.':'Delivered'):'Failed. Check key, field names and dashboard.';
     if(!$ok&&$attempt<3&&wp_remote_retrieve_response_code($response)!==401){
         $args=[$lead,$attempt+1,$fingerprint];

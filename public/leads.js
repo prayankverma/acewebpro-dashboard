@@ -21,7 +21,7 @@ function leadChart(data){
  const pairs=Object.entries(data.counts).sort((a,b)=>b[1]-a[1])
  const max=Number(pairs[0]?.[1])||1
  return '<section class="ldBox"><div class="ldHead"><h2>Enquiries by company</h2><span>'+data.total+' leads &middot; '+pairs.length+(pairs.length===1?' company':' companies')+'</span></div>'+
- (pairs.length?'<div class="ldBars">'+pairs.map(([id,count])=>'<button type="button" data-business-filter="'+esc(id)+'"><span>'+esc(leadName(id))+'</span><i><em style="width:'+100*Number(count)/max+'%"></em></i><b>'+Number(count)+'</b></button>').join('')+'</div>':
+ (pairs.length?'<div class="ldBars">'+pairs.map(([id,count])=>'<button type="button" data-business-filter="'+esc(id)+'"><span>'+esc(leadName(id))+'</span><span class="ldTrack" aria-hidden="true" style="--fill:'+100*Number(count)/max+'%"></span><b>'+Number(count)+'</b></button>').join('')+'</div>':
  '<p>No enquiries in this period. Check the filters or open Settings → Integrations to connect a MetForm website.</p>')+'</section>'
 }
 function leadActions(r){

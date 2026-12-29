@@ -3,7 +3,7 @@
 .scDash h2,.scDash h3,.scDash p{margin:0;color:var(--ink)}
 .scDash h2{font-size:19px}
 .scDash h3{font-size:16px}
-.scDash p{color:#586b83;font-size:13px}
+.scDash p{color:#000;font-size:13px}
 .scBox{background:white;border:1px solid #dce3ed;border-radius:12px;overflow:hidden}
 .scTitle,.scRow,.scControls,.scLegend,.scDevices,.scDevices>div+div div{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .scVerify>.scTitle{background:#e5efff;padding:13px 18px}

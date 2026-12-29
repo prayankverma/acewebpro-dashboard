@@ -198,8 +198,9 @@ h2 {
     font-size: 17px
 }
 
+p { color: #000; font-size: 13px }
+
 #subtitle,
-p,
 .muted {
     color: #040404;
     font-size: 13px
@@ -1396,7 +1397,7 @@ body:not([data-role=owner]) [data-a^="delete:"] {
 .setCard h2{font-size:19px;margin:0 0 18px}
 .setCard h2 svg{padding:10px;background:#eaf1ff;color:#154fd8;width:44px;height:44px;border-radius:11px}
 .setCard h3{margin:0;font-size:15px}
-.setCard p{color:#52647a;margin:7px 0 12px;overflow-wrap:anywhere}
+.setCard p{color:#000;margin:7px 0 12px;overflow-wrap:anywhere}
 .setLine{justify-content:space-between;flex-wrap:wrap;margin-top:16px;overflow-wrap:anywhere}
 .setButtons,.setFormats{flex-wrap:wrap;margin:12px 0}
 .setChecks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;margin:16px 0 24px}

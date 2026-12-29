@@ -63,7 +63,6 @@ function replyMarkup(array $brand,string $body):string {
     $name=$e($brand['business']);
     $website=replyLink($d['url']??'')?:replyLink($d['website']??'');
     $logo=$brand['logo']?'<img src="cid:business-logo" width="150" alt="'.$name.'" style="display:block;margin:auto;max-width:100%;height:auto">':$name;
-    $cta=$website?'<a href="'.$e($website).'" style="display:inline-block;background-color:'.$color.';padding:9px 16px;border-radius:6px;color:#fff;font:bold 14px/20px Arial,sans-serif;text-decoration:none">Visit our website &rarr;</a>':'';
     $links='';
     $platforms=['Facebook'=>['facebook.com','fb.com'],'Instagram'=>['instagram.com'],'LinkedIn'=>['linkedin.com'],'YouTube'=>['youtube.com'],'X'=>['x.com','twitter.com'],'TikTok'=>['tiktok.com']];
     foreach($platforms as $label=>$domains){
@@ -89,8 +88,8 @@ function replyMarkup(array $brand,string $body):string {
     if($contacts){
         $contact='<tr><td align="center" style="background:#f5f7fa;border-top:1px solid #e5eaf1;padding:8px 10px;font-size:0">';
         foreach($contacts as [$label,$symbol,$href,$value]){
-            $contact.='<a href="'.$e($href).'" aria-label="'.$label.' '.$e($value).'" style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;padding:9px 6px;font:bold 13px/22px Arial,sans-serif;color:'.$color.';text-decoration:none;overflow-wrap:anywhere;word-break:break-word">'
-                .'<span aria-hidden="true" style="font:18px/22px Arial,sans-serif;vertical-align:middle">'.$symbol.'</span>&nbsp;'.$e($value).'</a>';
+            $contact.='<a href="'.$e($href).'" aria-label="'.$label.' '.$e($value).'" style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;padding:9px 6px;font:bold 12px/20px Arial,sans-serif;color:'.$color.';text-decoration:none;overflow-wrap:anywhere;word-break:break-word">'
+                .'<span aria-hidden="true" style="font:15px/20px Arial,sans-serif;vertical-align:middle">'.$symbol.'</span>&nbsp;'.$e($value).'</a>';
         }
         $contact.='</td></tr>';
     }
@@ -103,8 +102,7 @@ function replyMarkup(array $brand,string $body):string {
 <tr><td align="center" style="padding:20px 6% 24px">
 <div style="width:46px;line-height:46px;border-radius:50%;background:#dcf6e4;color:#116238;font-size:26px;font-weight:bold;margin:auto">&#10003;</div>
 <h1 style="font:bold 24px/1.25 Arial,sans-serif;letter-spacing:-0.5px;margin:12px 0 18px">Thank you for reaching out!</h1>
-<div data-reply-body style="text-align:left;line-height:1.65;margin-bottom:22px;white-space:normal">$message</div>
-$cta
+<div data-reply-body style="text-align:left;line-height:1.65;margin-bottom:0;white-space:normal">$message</div>
 </td></tr>
 $contact
 <tr><td align="center" style="border-top:1px solid #e1e5ea;padding:12px 8px 16px;font-size:13px">

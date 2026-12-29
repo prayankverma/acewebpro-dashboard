@@ -24,7 +24,7 @@ labels=Object.assign({},...groups.map(x=>x[1])),contacts=Object.keys(groups[8][1
 options={scMap:['Success','Pending','Has errors','Could not fetch','Not submitted'],site:['Live','In Development','Under Review','Down / Issue','Offline'],ga:['Connected','Not Connected','Pending'],gsc:['Verified','Pending','Not Verified'],gmb:['Verified','Pending','Not Verified'],ssl:['Valid','Expired','Missing','Pending'],profile:['Active','Suspended','Closed','Duplicate'],...Object.fromEntries(nets.map(n=>[n+'_status',['Active','Pending','Missing','Suspended','N/A']]))},
 preview=!!window.samples,drawer=$('#drawer'),login=$('#login'),day=86400000,
 today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),
-date=t=>new Date(t).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}),
+date=t=>workspaceDate(t),
 pref=JSON.parse(localStorage.getItem('acePref')||'{"size":10,"days":30}'),
 defaults=()=>Object.fromEntries(Object.keys(labels).map(k=>[k,''])),
 newRow=()=>({id:crypto.randomUUID(),rev:0,data:defaults(),log:[],time:Date.now()}),
@@ -65,8 +65,8 @@ async function api(op='list',items=[],password=''){
  if(!res.ok)throw Error('Server error '+res.status);
  let out=await res.json();if(out.error)throw Error(out.error);
  if(op==='logout'){location.reload();return false}
- if(out.login){speedState={};resetGBP();gaStatus={};$('#socialEditor')?.close();scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
- speedState=out.speed||{};gbpConfig=out.gbp||{};gaStatus=out.analytics||{};scStatus=out.searchConsole||{};account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));applyGAStatus();login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list")setTimeout(checkDaily,100);return true
+ if(out.login){clearReports();speedState={};resetGBP();gaStatus={};$('#socialEditor')?.close();scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
+ speedState=out.speed||{};gbpConfig=out.gbp||{};gaStatus=out.analytics||{};scStatus=out.searchConsole||{};account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));applyGAStatus();login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list"){setTimeout(checkDaily,100);if(isOwner())businessSnapshots('due')}return true
 }
 async function save(items,op='save'){
  if(busy)return;busy=true;
@@ -187,6 +187,7 @@ function portfolioPages(n,max){
  return '<div class="portfolioPages"><span>Showing '+(n?(num-1)*businessPageSize+1:0)+'–'+Math.min(num*businessPageSize,n)+' of '+n+' businesses</span><button aria-label="Previous" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+buttons+'<button aria-label="Next" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>'
 }
 function render(){
+ applyAppearance()
  const cardMode=page===1,choice=cardMode?businessPageSize:tableSize()
  document.body.classList.toggle('portfolio',page===1)
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
@@ -206,7 +207,7 @@ function render(){
  if(page===12){renderGA();return}
  if(page===3){renderSocial();return}
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
- if(page===6){$('#panel').innerHTML=smtpSettings()+hostPanel()+'<div class=pad><h2>Dashboard preferences</h2><div class=fields>'+[['size','Rows per page',[5,10,20,50]],['days','Expiry notice (days)',[7,14,30,60,90]]].map(([k,s,values])=>'<label>'+s+'<select data-pref="'+k+'">'+values.map(x=>'<option '+(pref[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><h3>Excel workbook</h3><p>Export all businesses to get a template. Leave ID and revision blank for new businesses. Existing rows replace the saved fields. History stays on the server.</p></div>';return}
+ if(page===6){renderSettings();return}
  let subset=rows.filter(r=>(page===7||Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query))&&Object.entries(filters).every(([k,v])=>!v||(page===1&&v==='Not recorded'?!gbpDisplay(r)[k]:gbpDisplay(r)[k]===v))&&(metric<0||metrics[metric][3](gbpDisplay(r))));
  let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size));num=Math.min(num,max);
  let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by'],[],['Website','API sync','GSC','Sitemap','Report date','Clicks','Impressions','CTR','Avg. position']][page];
@@ -360,7 +361,7 @@ document.onclick=async e=>{
  case 'socialReset':$('#search').value=query='';go(3);break;
  case 'domain':domainForm(r,k);break;
  case 'hp':await hostOperation(id);break;
- case 'go':go(+id);break;
+ case 'go':if(+id===6&&page===10&&isOwner()&&!account.mail){reportOwner=account.me.email;settingsTab='Email & SMTP'}go(+id);break;
  case 'logout':await api('logout');break;
  case 'status':filters={site:options.site[+id]};metric=-1;num=1;render();break;
  case 'metric':filters={};metric=metric===+id?-1:+id;num=1;render();break;

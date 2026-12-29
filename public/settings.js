@@ -1,0 +1,205 @@
+'use strict'
+const reportSections=['Business profile','Website details','Social media','Google Business Profile','Domains & hosting','Activity history']
+const reportFormats={xlsx:'Excel',csv:'CSV',pdf:'PDF'}
+let settingsTab='Data export',recentReports=[],reportOwner=''
+function clearReports(){
+ recentReports=[]
+ settingsTab='Data export'
+ reportOwner=''
+}
+function renderSettings(){
+ const owner=isOwner()
+ const identity=account?.me.email||'preview'
+ if(reportOwner!==identity){clearReports();reportOwner=identity}
+ const tabs=['Data export','Preferences',...(owner?['Email & SMTP','Integrations']:[])]
+ if(!tabs.includes(settingsTab))settingsTab=tabs[0]
+ const content=()=>settingsTab===tabs[0]?reportControls():settingsTab===tabs[1]?workspacePrefs():
+ settingsTab==='Email & SMTP'?smtpSettings()||'<p class="pad">Register the owner account in Users first.</p>':integrationSettings()
+ $('#panel').innerHTML='<div class="settingsPage"><div class="setTabs">'+tabs.map(t=>'<button type="button" data-settings-tab="'+t+'" aria-pressed="'+(settingsTab===t)+'">'+t+'</button>').join('')+'</div>'+content()+'</div>'
+ const panel=$('.settingsPage')
+ panel.onclick=e=>{
+  const t=e.target.closest('[data-settings-tab]')
+  if(t){settingsTab=t.dataset.settingsTab;renderSettings();return}
+  const action=e.target.closest('[data-report]')?.dataset.report
+  if(action==='reset')renderSettings()
+  if(action==='all'){
+   const checks=Array.from(panel.querySelectorAll('[name=section]'))
+   const value=checks.some(x=>!x.checked)
+   checks.forEach(x=>x.checked=value);refreshReport()
+  }
+  if(action==='download')generateReport()
+  if(action==='template')exportBook().catch(err=>notify(err.message))
+  if(action?.startsWith('recent')){try{openReport(recentReports[Number(action.slice(6))])}catch(err){notify(err.message)}}
+ }
+ if($('#setBackups'))businessSnapshots()
+ if(settingsTab==='Data export'){
+  panel.onchange=refreshReport
+  refreshReport()
+ }
+}
+function reportControls(){
+ const choices=rows.slice().sort((a,b)=>a.data.name.localeCompare(b.data.name)).map(r=>'<label><input type=checkbox name=company value="'+esc(r.id)+'">'+esc(r.data.name)+'</label>').join('')
+ return '<div class="setGrid"><section class="setCard"><h2>'+teamIcon('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')+' Export business details</h2>'+
+ '<label>Businesses<select id="reportScope"><option value="all">All businesses ('+rows.length+')</option><option value="selected">Selected businesses</option></select></label>'+
+ '<div id="companyPicks" class="setChecks" hidden>'+choices+'</div>'+
+ '<div class="setLine"><h3>Include in export</h3><button class="link" data-report="all">Select all</button></div>'+
+ '<div class="setChecks">'+reportSections.map((title,i)=>'<label><input type="checkbox" name="section" value="'+i+'" '+(i<5?'checked':'')+'>'+title+'</label>').join('')+'</div>'+
+ '<h3 class="setDivider">File format</h3><div class="setFormats">'+Object.entries(reportFormats).map(([ext,title])=>'<label><input type="radio" name="format" value="'+ext+'" '+(ext==='xlsx'?'checked':'')+'><b class="setFile '+ext+'">'+ext.toUpperCase()+'</b>'+title+' (.'+ext+')</label>').join('')+'</div>'+
+ '<div class="setLine"><button class="link" data-report="reset">Reset</button><button class="blue" data-report="download">Download export</button></div></section>'+
+ '<div><section class="setCard"><h2>Export summary</h2><div id="reportInfo" aria-live="polite"></div><p class="setNote">Passwords and API keys are excluded. Review free-text notes before sharing.</p></section>'+
+ '<section class="setCard"><h2>Recent exports</h2><div id="recentReports"></div></section></div></div>'
+}
+function reportSelection(){
+ const all=$('#reportScope').value==='all'
+ const values=name=>Array.from(document.querySelectorAll('.settingsPage input[name='+name+']:checked'),x=>x.value)
+ const ids=new Set(values('company'))
+ return {all,items:all?rows:rows.filter(r=>ids.has(r.id)),sections:values('section').map(Number),format:values('format')[0]}
+}
+function refreshReport(){
+ const {all,items,sections,format}=reportSelection()
+ $('#companyPicks').hidden=all
+ $('[data-report="all"]').textContent=sections.length===reportSections.length?'Clear all':'Select all'
+ const button=$('[data-report="download"]')
+ button.disabled=!items.length||!sections.length
+ button.textContent=format==='pdf'?'Print / Save as PDF':'Download export'
+ $('#reportInfo').innerHTML=[['Businesses',items.length],['Sections',sections.length],['Format',reportFormats[format]]].map(([k,v])=>'<div class="setLine">'+k+'<b>'+v+'</b></div>').join('')+'<p><b class="setFile '+format+'">'+format.toUpperCase()+'</b> Business-details.'+format+'</p>'
+ $('#recentReports').innerHTML=recentReports.map((r,i)=>'<div class="setLine"><div><b>'+esc(r.title)+'</b><p>'+esc(date(r.time))+' &middot; '+reportFormats[r.format]+'</p></div><button data-report="recent'+i+'">'+(r.format==='pdf'?'Print':'Download')+'</button></div>').join('')||'<p>Exports from this session will appear here.</p>'
+}
+function reportData(items,sections){
+ const keys=i=>Object.keys(groups[i][1])
+ const hosting=['provider','host','hostDate']
+ const sectionsKeys=[keys(0).filter(k=>k!=='name'),keys(1).filter(k=>!hosting.includes(k)&&k!=='domainDate'),nets.flatMap(n=>keys(groups.findIndex(([title])=>title===n))),[7,8,9].flatMap(keys),hosting,[]]
+ const fields=sections.flatMap(i=>sectionsKeys[i])
+ const domain=sections.includes(4),history=sections.includes(5)
+ const caption=k=>{
+  if(k.includes('_'))return k.split('_')[0]+' / '+labels[k]
+  if(sectionsKeys[3].includes(k))return 'GMB / '+labels[k]
+  if(k==='website')return 'Business profile / Website URL'
+  return labels[k]
+ }
+ const header=['Business',...fields.map(caption),...(domain?['Domains (name / status / expiry)']:[]),...(history?['Changed on','Changed by','Field','Previous value','New value']:[])]
+ const data=[header],reports=[]
+ for(const r of items){
+  const base=[r.data.name,...fields.map(k=>r.data[k]??'')]
+  if(domain)base.push(domainRows(r).filter(x=>x.name||x.state||x.end).map(x=>[x.name,x.state,x.end].map(v=>v||'-').join(' / ')).join('\n'))
+  const changes=history?r.log.filter(([k])=>Object.hasOwn(labels,k)||domainKey(k)||['domainStatus','manualDomain','companyLogo'].includes(k)).map(([k,a,b,t,actor])=>[date(t),activityAuthor(actor,t),domainLabel(k),a,b]):[]
+  if(changes.length)for(const entry of changes)data.push([...base,...entry])
+  else data.push(history?[...base,'','','','','']:base)
+  reports.push({r,base,changes})
+ }
+ return {data,reports}
+}
+function reportCSV(data){
+ const cell=value=>{
+  let v=String(value??'')
+  if(/^\s*[=+@-]|^[\t\r\n]/.test(v))v="'"+v
+  return '"'+v.replaceAll('"','""')+'"'
+ }
+ return new Blob(['\uFEFF',data.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
+}
+function reportPrint({data,reports}){
+ const lines=(names,values)=>values.map((v,i)=>v!==''&&v!=null?'<tr><th>'+esc(names[i])+'</th><td>'+esc(v)+'</td></tr>':'').join('')
+ return reports.map(({r,base,changes})=>'<section>'+businessLogo(r)+'<h1>'+esc(base[0])+'</h1><table>'+lines(data[0].slice(1),base.slice(1))+'</table>'+(changes.length?'<h2>Activity history</h2>'+changes.map(c=>'<table>'+lines(data[0].slice(-5),c)+'</table>').join(''):'')+'</section>').join('')
+}
+function openReport(report){
+ if(!report)return
+ if(report.format==='pdf'){
+  const win=window.open('','_blank')
+  if(!win)throw Error('Allow pop-ups to print the report.')
+  win.opener=null
+  win.document.write('<!doctype html><meta charset="utf-8"><title>Business-details</title><style>body{font:14px Arial;color:#061a37}section+section{break-before:page}img{width:120px;height:40px;object-fit:contain}table{width:100%;border-collapse:collapse;margin-bottom:20px;table-layout:fixed}tr{break-inside:avoid}th,td{text-align:left;padding:8px;border-bottom:1px solid #ddd;overflow-wrap:anywhere;white-space:pre-wrap}th{width:33%}</style>'+report.content)
+  win.document.close()
+  win.focus();win.print()
+ }else{
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(report.content);a.download='Business-details.'+report.format;a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+ }
+}
+async function generateReport(){
+ const {items,sections,format,all}=reportSelection()
+ if(!items.length||!sections.length)return
+ const button=$('[data-report="download"]'),identity=reportOwner
+ button.disabled=true
+ try{
+  const result=reportData(items,sections)
+  const content=format==='xlsx'?await downloadWorkbook('Businesses','Business-details.xlsx',result.data,true):format==='csv'?reportCSV(result.data):reportPrint(result)
+  if(identity!==reportOwner||!button.isConnected)return
+  const report={content,format,time:Date.now(),title:items.length===1?items[0].data.name:all?'All businesses':items.length+' businesses'}
+  openReport(report)
+  recentReports=[report,...recentReports].slice(0,3)
+ }catch(err){notify(err.message)}
+ finally{if(button.isConnected)refreshReport()}
+}
+
+function workspacePrefs(){
+ const select=(k,title,values)=>'<label>'+title+'<select data-workspace="'+k+'">'+values.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(pref[k]??'')===String(v)?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'
+ const numbers=a=>a.map(n=>[n,String(n)])
+ const zones=Intl.supportedValuesOf?.('timeZone')||['Asia/Kolkata','America/Toronto','Europe/London']
+ return '<section class="setCard"><h2>Dashboard preferences</h2><p>Saved in this browser. Date and time settings apply to dashboard timestamps.</p><div class="fields">'+
+ select('size','Default rows per page',numbers([5,10,20,50,100]))+select('days','Expiry notice (days)',numbers([7,14,30,60,90]))+
+ select('dateFormat','Date format',[['','29 Dec 2026'],['short','29/12/2026'],['us','12/29/2026']])+
+ select('zone','Time zone',[['','Device time zone'],['UTC','UTC'],...zones.map(z=>[z,z])])+
+ select('theme','Appearance',[['','Light'],['dark','Dark']])+'</div></section>'+
+ (account?.me.role==='viewer'?'':'<section class="setCard"><h2>Import businesses</h2><p>Use the complete Excel template for imports. Leave ID and revision blank for new businesses. Existing rows update matching records. Custom reports cannot be imported.</p><div class="setButtons"><button data-report="template">Download Excel template</button>'+btn('Import Excel','import','blue')+'</div></section>')+
+ (isOwner()?'<section class="setCard"><h2>Business backups</h2><p>Keep up to four snapshots of business records and logos in this database. Weekly backups run on the next owner visit when due. Accounts, leads and activity logs are excluded.</p><div id="setBackups">Loading backups…</div></section>':'')
+}
+function workspaceDate(t){
+ const opts={dateStyle:pref.dateFormat?'short':'medium',timeStyle:'short'}
+ if(pref.dateFormat)Object.assign(opts,{dateStyle:undefined, timeStyle:undefined,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+ if(pref.zone)opts.timeZone=pref.zone
+ return new Date(t).toLocaleString(pref.dateFormat==='us'?'en-US':'en-GB',opts)
+}
+function applyAppearance(){
+ document.body.classList.toggle('workspaceDark',pref.theme==='dark')
+}
+document.addEventListener('change',e=>{
+ const k=e.target.dataset.workspace
+ if(!k)return
+ pref[k]=['size','days'].includes(k)?Number(e.target.value):e.target.value
+ try{localStorage.setItem('acePref',JSON.stringify(pref))}catch{notify('Saved for this session only')}
+ applyAppearance()
+})
+function integrationSettings(){
+ const services=[
+ ['Google Search Console',scStatus,11,'scConnect'],
+ ['Google Analytics',gaStatus,12,'gaConnect'],
+ ['Google Business Profile',gbpConfig,4,'gbpConnect'],
+ ['PageSpeed Insights',{configured:speedState.keyed},13,'']
+ ]
+ return '<section class="setCard"><h2>Connected services</h2>'+services.map(([name,info,to,action])=>{
+  const paused=to===4&&!info.enabled
+  const status=paused?'Tracking off':to===13?(info.configured?'API key configured':'No API key'):info.configured?'Connected':'Not connected'
+  return '<div class="setLine"><div><b>'+name+'</b><p>'+status+'</p></div><div class="setButtons">'+(!paused&&action&&info.oauthReady?btn(info.configured?'Reconnect':'Connect',action):'')+btn('Open','go:'+to)+'</div></div>'
+ }).join('')+'</section>'+hostPanel()
+}
+let snapshotBusy=false
+async function businessSnapshots(action='status',id=''){
+ if(!isOwner()||preview||snapshotBusy)return
+ snapshotBusy=true
+ try{
+  if(action==='restore'){
+   const {records,stamp}=await accountRequest('businessBackup',{action:'read',id})
+   const items=records.map(({id,data})=>{
+    const row=rows.find(x=>x.id===id)
+    const {companyLogo='',...fields}=data
+    return {id,rev:row?.rev??0,data:fields,logo:companyLogo,logoChanged:true}
+   })
+   const added=items.filter(r=>!r.rev).length
+   if(!confirm('Restore '+date(stamp*1000)+'? This will replace '+(items.length-added)+' business records and recreate '+added+'. Other businesses and synced Google fields are preserved.'))return
+   if(await save(items))setTimeout(()=>businessSnapshots(),0)
+   return
+  }
+  const result=await accountRequest('businessBackup',{action})
+  if(action==='due'&&result.created)notify('Weekly business backup created.')
+  const box=$('#setBackups')
+  if(!box)return
+  box.innerHTML='<div class="setButtons"><button class="blue" data-backup="create">Back up now</button><button data-backup="'+(result.weekly?'off':'on')+'">'+(result.weekly?'Disable':'Enable')+' weekly backups</button></div>'+
+   result.list.map(x=>'<div class="setLine">'+esc(date(x.stamp*1000))+' &middot; '+Number(x.total)+' businesses<button data-backup="restore" data-snapshot="'+esc(x.id)+'">Restore</button></div>').join('')
+ }catch(err){if($('#setBackups'))$('#setBackups').textContent=err.message;notify(err.message)}
+ finally{snapshotBusy=false}
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-backup]')
+ if(button)businessSnapshots(button.dataset.backup,button.dataset.snapshot)
+})

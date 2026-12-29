@@ -192,6 +192,11 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
+    if ($op==='businessBackup') {
+        if ($account['me']['role']!=='owner') fail('Owner access required.');
+        require_once __DIR__.'/business-backups.php';
+        businessBackup($p,$b,$mysql);
+    }
     if (in_array($op,['leadList','leadKey','leadMark'],true)) {
         if ($account['me']['role']!=='owner') fail('Owner access required.');
         leadDashboard($p,$op,$b);

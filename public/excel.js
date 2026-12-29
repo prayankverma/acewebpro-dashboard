@@ -5,7 +5,7 @@ async function exportBook(){
  let headers=columns(),values=[headers,...rows.map(r=>[r.id,r.rev,...Object.keys(labels).map(k=>r.data[k])])];
  return downloadWorkbook('Businesses','Ace-businesses-'+today()+'.xlsx',values)
 }
-async function downloadWorkbook(sheet,filename,values){
+async function downloadWorkbook(sheet,filename,values,asBlob=false){
  const headers=values[0]
  let zip=new JSZip(),xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
  relationships=(type,path)=>'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+path+'"/></Relationships>';
@@ -16,7 +16,9 @@ async function downloadWorkbook(sheet,filename,values){
 
  let content=values.map((line,i)=>'<row r="'+(i+1)+'">'+line.map((x,j)=>'<c r="'+letters(j)+(i+1)+'" t="inlineStr"><is><t xml:space="preserve">'+esc(x).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')+'</t></is></c>').join('')+'</row>').join('');
  zip.file('xl/worksheets/sheet1.xml',xml+'<worksheet xmlns="'+sheetNS+'"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="1" topLeftCell="D2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+headers.length+'" width="38" customWidth="1"/></cols><sheetData>'+content+'</sheetData><autoFilter ref="A1:'+letters(headers.length-1)+values.length+'"/></worksheet>');
- let a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob',compression:'DEFLATE'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'})
+ if(asBlob)return blob
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 async function importBook(file){
  if(file.size>8000000)throw Error('Maximum file size is 8 MB');

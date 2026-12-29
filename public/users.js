@@ -91,7 +91,7 @@ function teamTable(items){
  return table(['User','Role','Status','Last login','Actions'],items.map(({u,i})=>{
   const self=u.level_name==='owner',active=!!+u.enabled,name=esc(u.display_name)
   const initials=esc(u.display_name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())
-  const user='<div class="teamIdentity"><span data-tone="'+(self?'purple':['blue','green','amber'][i%3])+'">'+initials+'</span><div><b>'+name+'</b>'+(self?' <span class="teamBadge" data-tone="blue">You</span>':'')+'<div>'+esc(u.email)+'</div></div></div>'
+  const user='<div class="teamIdentity"><span data-tone="'+(self?'purple':['blue','green','amber'][i%3])+'">'+initials+'</span><div><b>'+name+'</b>'+(self?' <span class="teamBadge" data-tone="blue">You</span>':'')+'<div class="teamEmail"><span>'+esc(u.email)+'</span><button type="button" data-copy-email="'+i+'" title="Copy email" aria-label="Copy email for '+name+'">'+teamIcon('M9 9h12v12H9Z M15 6V3H3v12h3')+'</button></div></div></div>'
   const role='<span class="teamBadge" data-tone="'+(self?'purple':u.level_name==='editor'?'blue':'gray')+'">'+esc(u.level_name)+'</span>'
   const status='<span class="teamBadge" data-tone="'+(active?'green':'red')+'">&#9679; '+(active?'Active':'Disabled')+'</span>'
   const edit='<button type="button" aria-label="Edit '+name+'" data-a="editUser:'+i+'">'+teamIcon('M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4')+'</button>'
@@ -110,6 +110,8 @@ function filterTeam(){
 document.addEventListener('input',e=>{if(e.target.id==='teamQuery')filterTeam()})
 document.addEventListener('change',e=>{if(['teamRole','teamStatus'].includes(e.target.id))filterTeam()})
 document.addEventListener('click',e=>{
+ const emailButton=e.target.closest('.teamEmail [data-copy-email]')
+ if(emailButton&&isOwner())return copy(account.members[+emailButton.dataset.copyEmail].email)
  const button=e.target.closest('.teamActions [popovertarget]')
  if(button){
   const menu=button.popoverTargetElement,rect=button.getBoundingClientRect()

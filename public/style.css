@@ -1380,3 +1380,6 @@ body:not([data-role=owner]) [data-a^="delete:"] {
  .teamTools input{width:100%}
  .teamTools select{flex:1;min-width:0}
 }
+.teamEmail{display:flex;align-items:center;gap:4px;overflow-wrap:anywhere}
+.teamEmail button{display:grid;place-items:center;flex:none;width:26px;height:26px;min-width:0;padding:0;border:0;background:transparent;color:#405777}
+.teamEmail svg{width:15px;height:15px}

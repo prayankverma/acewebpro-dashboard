@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.10.0
+ * Version: 1.10.1
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -146,6 +146,8 @@ function ace_mf_builder_fields($id){
             $kind=preg_replace('/^(?:mfb?|input)[_-]/i','',$type);
             if(!preg_match('/^(?:text|email|firstname|lastname|name|tel|phone|textarea|select|checkbox|radio|number|date|time|url|address|multi-select)$/i',$kind)
                 &&in_array($kind,['','field','input','element'],true)&&strpos($name,'mf-')===0)$kind=substr($name,3);
+            // Strip a repeat suffix from the control type only. Keep each exact submission key.
+            $kind=preg_replace('/[-_]\d+$/','',$kind);
             $fields[]=['widgetType'=>'mf-'.strtolower($kind),'settings'=>['mf_input_name'=>$name,'mf_input_label'=>$label]];
         }
         foreach($node as $key=>$child){
@@ -182,6 +184,7 @@ function ace_mf_detect($id,$builder=false){
             break;
         }
         $check=ace_mf_normalize($label);
+        if(in_array($check,['licencesorcertifications','licensesorcertifications'],true))$check='certifications';
         if(ace_mf_sensitive($check)||preg_match('/birth|health|religion|race|gender|insurance|nationality|ethnicity|taxid|licen[cs]e|socialsecurity|socialinsurance|^sin$/',$check))continue;
         $labels[$raw]=wp_html_excerpt($label,80);
     }
@@ -251,6 +254,18 @@ function ace_mf_map($id,$data,$c){
         }
     }
     $labels=ace_mf_detect($id);
+    // Verified fallback for the Red Leaf job application when builder metadata is partial.
+    // Preserve actual form captions on edits. Never include the resume upload.
+    if(!empty($c['auto_answers'])&&(int)$id===827
+        &&in_array(strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST)),['redleafemployment.ca','www.redleafemployment.ca'],true)){
+        $application=[
+            'mf-text-5'=>'Relevant experience or skills','mf-text-6'=>'Licences or certifications',
+            'mf-text-2'=>'Preferred work locations','mf-text-3'=>'Roles or industries of interest',
+            'mf-text-4'=>'Available shifts','mf-firstname'=>'Name','mf-email'=>'Email',
+            'mf-phone'=>'Phone','mf-text'=>'City'
+        ];
+        $labels=array_replace($application,$labels);
+    }
     // Legacy shortcode #123 has a generic text key. Never apply its captions to other sites.
     if(!$labels&&!empty($c['auto_answers'])&&(int)$id===123
         &&in_array(strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST)),['acewebpro.com','www.acewebpro.com'],true)){

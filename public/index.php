@@ -198,7 +198,7 @@ try {
         require_once __DIR__.'/business-backups.php';
         businessBackup($p,$b,$mysql);
     }
-    if(in_array($op,['replyGet','replySave','replyRetry'],true)){
+    if(in_array($op,['replyGet','replyAll','replySave','replyRetry'],true)){
         if($account['me']['role']!=='owner')fail('Owner access required.');
         autoSettings($p,$op,$b);
     }

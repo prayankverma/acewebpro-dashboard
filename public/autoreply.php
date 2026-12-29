@@ -60,6 +60,15 @@ function autoSettings(PDO $p,string $op,array $b):void {
     $id=(string)($b['business']??'');
     if(!sqlRun($p,'SELECT 1 FROM ace_business WHERE id=?',[$id])->fetchColumn())fail('Choose a business.');
     $ready=mailKey()!==''&&function_exists('curl_init');
+    if($op==='replyAll'){
+        if(!is_bool($b['enabled']??null))fail('Select enable or disable.');
+        $enabled=(int)$b['enabled'];
+        if($enabled&&!$ready)fail('Configure Email & SMTP first.');
+        $defaults=autoRule($p,'');
+        // One atomic statement. Existing businesses retain their saved templates.
+        $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'ON DUPLICATE KEY UPDATE enabled=?':'ON CONFLICT(business) DO UPDATE SET enabled=?';
+        sqlRun($p,"INSERT INTO ace_reply_rules(business,enabled,subject_line,message_body) SELECT id,?,?,? FROM ace_business WHERE 1=1 $tail",[$enabled,$defaults['subject'],$defaults['message'],$enabled]);
+    }
     if($op==='replySave'){
         $subject=trim((string)($b['subject']??''));
         $message=trim((string)($b['message']??''));
@@ -82,5 +91,6 @@ function autoSettings(PDO $p,string $op,array $b):void {
         $row['email']=json_decode($row['payload'],true)['email']??'';
         unset($row['payload']);
     }
-    reply(['rule'=>$rule,'log'=>$log,'ready'=>$ready,'sender'=>MAILBOX]);
+    $summary=$p->query('SELECT COUNT(*) AS total, COALESCE(SUM(r.enabled),0) AS active FROM ace_business b LEFT JOIN ace_reply_rules r ON b.id=r.business')->fetch(PDO::FETCH_ASSOC);
+    reply(['total'=>(int)$summary['total'],'active'=>(int)$summary['active'],'rule'=>$rule,'log'=>$log,'ready'=>$ready,'sender'=>MAILBOX]);
 }

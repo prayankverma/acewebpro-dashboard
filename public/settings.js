@@ -217,12 +217,14 @@ document.addEventListener('click',e=>{
 
 function replyPanel(){
  if(!rows.length)return '<section class="setCard">Add a business to configure email automation.</section>'
- return '<section class="setCard"><h2>Email Automation</h2><label>Business<select id="replyBusiness">'+leadOptions('')+'</select></label><p>Send one thank-you email per new MetForm enquiry with a valid email address. Saved-entry imports are excluded. Turn off any matching WordPress confirmation to avoid duplicate emails.</p></section><div id="replyEditor" aria-live="polite"></div>'
+ return '<section class="setCard"><h2>Email Automation</h2><div class="setLine"><b id="replyCount" aria-live="polite"></b><button type="button" class="blue" id="replyAll" disabled>Enable all</button></div><label>Business<select id="replyBusiness">'+leadOptions('')+'</select></label><p>Send one thank-you email per new MetForm enquiry with a valid email address. Saved-entry imports are excluded. Turn off any matching WordPress confirmation to avoid duplicate emails.</p></section><div id="replyEditor" aria-live="polite"></div>'
 }
 function bindReplyPanel(){
  const picker=$('#replyBusiness'),editor=$('#replyEditor')
  if(!picker)return
+ const all=$('#replyAll'),count=$('#replyCount')
  async function load(){
+  all.disabled=true
   const business=picker.value,row=rows.find(r=>r.id===business)
   picker.disabled=true
   editor.textContent='Loading settings…'
@@ -232,8 +234,16 @@ function bindReplyPanel(){
   }catch(e){editor.textContent=e.message}
   finally{picker.disabled=false}
  }
- function show(row,{rule,ready,sender,log}){
+ function show(row,{rule,ready,sender,log,total,active}){
   const d=row.data,business=row.id
+  const enable=active<total
+  count.textContent=active+' of '+total+' businesses enabled'
+  all.textContent=enable?'Enable all':'Disable all'
+  all.disabled=false
+  all.onclick=()=>{
+   const prompt=enable?'Enable automatic thank-you emails for future enquiries at all '+total+' current businesses? Existing templates will be kept. Businesses without a template will use the default message.':'Disable automatic thank-you emails for all '+total+' current businesses? Templates will be kept.'
+   if(confirm(prompt))run('replyAll',{enabled:enable})
+  }
   editor.innerHTML='<div class="setGrid"><form class="setCard" id="replyForm"><div class="setLine"><h2>Thank-you email</h2><label class="replySwitch"><input type="checkbox" name="enabled" '+(rule.enabled?'checked':'')+'> Enabled</label></div>'+
    (!ready?'<p>Set up Email &amp; SMTP before enabling.</p>':'')+
    '<label>Subject<input name="subject" required maxlength="180"></label><label>Message<textarea name="message" rows="9" required maxlength="4000"></textarea></label>'+
@@ -250,20 +260,21 @@ function bindReplyPanel(){
    editor.querySelector('.replySample p').textContent=fill(fields.message.value)
   }
   preview()
-  form.oninput=preview
+  form.oninput=()=>{preview();all.disabled=true;count.textContent='Save your changes before updating all businesses.'}
   let busy=false
   async function run(op,values){
    if(busy)return
-   busy=true;picker.disabled=true
+   const wasDisabled=all.disabled
+   busy=true;picker.disabled=true;all.disabled=true
    const controls=[...editor.querySelectorAll('button,input,textarea')]
    controls.forEach(el=>el.disabled=true)
    try{
     const result=await accountRequest(op,{business,...values})
     if(!editor.isConnected)return
     show(row,result)
-    notify(op==='replySave'?'Email automation saved.':'Retry complete. Check the email status.')
+    notify(op==='replyAll'?(enable?'Enabled for all businesses.':'Disabled for all businesses.'):op==='replySave'?'Email automation saved.':'Retry complete. Check the email status.')
    }catch(e){notify(e.message)}
-   finally{busy=false;picker.disabled=false;controls.forEach(el=>el.disabled=false)}
+   finally{busy=false;picker.disabled=false;if(form.isConnected)all.disabled=wasDisabled;controls.forEach(el=>el.disabled=false)}
   }
   form.onsubmit=e=>{
    e.preventDefault()

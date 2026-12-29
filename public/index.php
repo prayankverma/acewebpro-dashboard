@@ -135,6 +135,7 @@ if (!isset($_GET['api'])) {
     exit;
 }
 require_once __DIR__.'/leads.php';
+require_once __DIR__.'/autoreply.php';
 if(isset($_GET['metform'])){
     header('Content-Type: application/json');
     if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);exit;}
@@ -196,6 +197,10 @@ try {
         if ($account['me']['role']!=='owner') fail('Owner access required.');
         require_once __DIR__.'/business-backups.php';
         businessBackup($p,$b,$mysql);
+    }
+    if(in_array($op,['replyGet','replySave','replyRetry'],true)){
+        if($account['me']['role']!=='owner')fail('Owner access required.');
+        autoSettings($p,$op,$b);
     }
     if (in_array($op,['leadList','leadKey','leadMark','leadBulk','leadConnections'],true)) {
         if ($account['me']['role']!=='owner') fail('Owner access required.');

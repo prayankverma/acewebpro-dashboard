@@ -8,6 +8,9 @@ function leadSchema(PDO $p):void {
     $p->exec("CREATE TABLE IF NOT EXISTS ace_leads (
         event_id CHAR(64) PRIMARY KEY, business CHAR(36) NOT NULL,
         stamp BIGINT NOT NULL, payload TEXT NOT NULL $index)");
+    $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_marks (
+        event_id CHAR(64) PRIMARY KEY, important INT NOT NULL DEFAULT 0, spam INT NOT NULL DEFAULT 0)");
+    $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_trash (event_id CHAR(64) PRIMARY KEY)");
     if(!$index)$p->exec('CREATE INDEX IF NOT EXISTS lead_dates ON ace_leads(stamp,business)');
 }
 
@@ -77,8 +80,9 @@ function receiveLead(PDO $p,array $b,string $key):void {
         reply(['accepted'=>true,'synced'=>true]);
     }
     $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'ON DUPLICATE KEY UPDATE event_id=event_id':'ON CONFLICT(event_id) DO NOTHING';
-    sqlRun($p,"INSERT INTO ace_leads(event_id,business,stamp,payload) VALUES(?,?,?,?) $tail",
+    $insert=sqlRun($p,"INSERT INTO ace_leads(event_id,business,stamp,payload) VALUES(?,?,?,?) $tail",
         [$eventId,$id,$stamp,$payload]);
+    if(!$replay&&$insert->rowCount()===1)autoNewLead($p,$id,$eventId,$data);
     reply(['accepted'=>true,'synced'=>$replay]);
 }
 
@@ -100,9 +104,6 @@ function leadDashboard(PDO $p,string $op,array $b):void {
         $p->commit();
         reply(['key'=>$key]);
     }
-    $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_marks (
-        event_id CHAR(64) PRIMARY KEY, important INT NOT NULL DEFAULT 0, spam INT NOT NULL DEFAULT 0)");
-    $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_trash (event_id CHAR(64) PRIMARY KEY)");
     if($op==='leadBulk'){
         $ids=$b['ids']??[];
         $action=$b['action']??'';

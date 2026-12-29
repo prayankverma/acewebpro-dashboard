@@ -1424,3 +1424,16 @@ body.workspaceDark{background:#121b2a}
 /* Neutral text on light form controls */
 input::placeholder, textarea::placeholder { color: #000; opacity: 1 }
 input:disabled, select:disabled, textarea:disabled { color: #000; -webkit-text-fill-color: currentColor; opacity: 1 }
+
+#replyEditor .setLine{margin:0 0 14px}
+#replyEditor .setLine h2{margin:0}
+#replyEditor .replySwitch{display:flex;align-items:center;gap:8px;margin:0}
+.replySwitch input{width:17px;height:17px;accent-color:#1556cf}
+#replyEditor textarea{width:100%;resize:vertical;line-height:1.55;font:inherit}
+.replySample{border:1px solid #dce4ef;padding:18px;border-radius:10px;overflow-wrap:anywhere}
+.replySample h3{margin:12px 0}
+.replySample p{white-space:pre-wrap}
+.replySample>div{border-top:1px solid #dce4ef;padding-top:12px}
+.replyLog>div{display:grid;grid-template-columns:2fr 1.5fr 80px 80px;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #e5ecf4;overflow-wrap:anywhere;color:black}
+.replySent{color:#087a46}.replyFailed{color:#ba1934}
+@media(max-width:700px){.replyLog>div{grid-template-columns:1fr 1fr}}

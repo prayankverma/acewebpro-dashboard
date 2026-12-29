@@ -11,10 +11,10 @@ function renderSettings(){
  const owner=isOwner()
  const identity=account?.me.email||'preview'
  if(reportOwner!==identity){clearReports();reportOwner=identity}
- const tabs=['Data export','Preferences',...(owner?['Email & SMTP','Integrations']:[])]
+ const tabs=['Data export','Preferences',...(owner?['Email & SMTP','Email Automation','Integrations']:[])]
  if(!tabs.includes(settingsTab))settingsTab=tabs[0]
  const content=()=>settingsTab===tabs[0]?reportControls():settingsTab===tabs[1]?workspacePrefs():
- settingsTab==='Email & SMTP'?smtpSettings()||'<p class="pad">Register the owner account in Users first.</p>':integrationSettings()
+ settingsTab==='Email Automation'?replyPanel():settingsTab==='Email & SMTP'?smtpSettings()||'<p class="pad">Register the owner account in Users first.</p>':integrationSettings()
  $('#panel').innerHTML='<div class="settingsPage"><div class="setTabs">'+tabs.map(t=>'<button type="button" data-settings-tab="'+t+'" aria-pressed="'+(settingsTab===t)+'">'+t+'</button>').join('')+'</div>'+content()+'</div>'
  const panel=$('.settingsPage')
  panel.onclick=e=>{
@@ -39,6 +39,7 @@ function renderSettings(){
   if(action==='template')exportBook().catch(err=>notify(err.message))
   if(action?.startsWith('recent')){try{openReport(recentReports[Number(action.slice(6))])}catch(err){notify(err.message)}}
  }
+ if(settingsTab==='Email Automation')bindReplyPanel()
  if($('#setBackups'))businessSnapshots()
  if(settingsTab==='Data export'){
   panel.onchange=refreshReport
@@ -213,3 +214,68 @@ document.addEventListener('click',e=>{
  const button=e.target.closest('[data-backup]')
  if(button)businessSnapshots(button.dataset.backup,button.dataset.snapshot)
 })
+
+function replyPanel(){
+ if(!rows.length)return '<section class="setCard">Add a business to configure email automation.</section>'
+ return '<section class="setCard"><h2>Email Automation</h2><label>Business<select id="replyBusiness">'+leadOptions('')+'</select></label><p>Send one thank-you email per new MetForm enquiry with a valid email address. Saved-entry imports are excluded. Turn off any matching WordPress confirmation to avoid duplicate emails.</p></section><div id="replyEditor" aria-live="polite"></div>'
+}
+function bindReplyPanel(){
+ const picker=$('#replyBusiness'),editor=$('#replyEditor')
+ if(!picker)return
+ async function load(){
+  const business=picker.value,row=rows.find(r=>r.id===business)
+  picker.disabled=true
+  editor.textContent='Loading settings…'
+  try{
+   const result=await accountRequest('replyGet',{business})
+   if(editor.isConnected)show(row,result)
+  }catch(e){editor.textContent=e.message}
+  finally{picker.disabled=false}
+ }
+ function show(row,{rule,ready,sender,log}){
+  const d=row.data,business=row.id
+  editor.innerHTML='<div class="setGrid"><form class="setCard" id="replyForm"><div class="setLine"><h2>Thank-you email</h2><label class="replySwitch"><input type="checkbox" name="enabled" '+(rule.enabled?'checked':'')+'> Enabled</label></div>'+
+   (!ready?'<p>Set up Email &amp; SMTP before enabling.</p>':'')+
+   '<label>Subject<input name="subject" required maxlength="180"></label><label>Message<textarea name="message" rows="9" required maxlength="4000"></textarea></label>'+
+   '<p>Use {name} for the customer and {business} for your business. Missing names use “there”.</p><button class="blue">Save settings</button></form>'+
+   '<section class="setCard"><h2>Email preview</h2><p>From '+esc(sender)+'</p><p>Replies go to '+esc(d.email||sender)+'</p><div class="replySample">'+(row.logo?businessLogo(row):'')+'<h3></h3><p></p><div>'+esc([d.email,d.phone,d.website].filter(Boolean).join(' · '))+'</div></div></section></div>'+
+   '<section class="setCard"><div class="setLine"><h2>Recent emails</h2><button id="replyReload">Refresh</button></div><p>Last 30 attempts. Sent means the SMTP server accepted the message.</p><div class="replyLog">'+
+   (log.map((entry,i)=>'<div><span>'+esc(entry.email)+'</span><span>'+esc(new Date(entry.updated*1000).toLocaleString())+'</span><b class="reply'+esc(entry.state)+'">'+esc(entry.state)+'</b><span>'+(entry.state==='Failed'&&ready&&rule.enabled?'<button data-retry="'+i+'">Retry</button>':'')+'</span></div>').join('')||'<p>No emails sent yet.</p>')+'</div></section>'
+  const form=editor.querySelector('form'),fields=form.elements
+  fields.subject.value=rule.subject
+  fields.message.value=rule.message
+  function preview(){
+   const fill=v=>v.replace(/\{(name|business)\}/g,(_,k)=>k==='name'?'Alex':d.name)
+   editor.querySelector('.replySample h3').textContent=fill(fields.subject.value)
+   editor.querySelector('.replySample p').textContent=fill(fields.message.value)
+  }
+  preview()
+  form.oninput=preview
+  let busy=false
+  async function run(op,values){
+   if(busy)return
+   busy=true;picker.disabled=true
+   const controls=[...editor.querySelectorAll('button,input,textarea')]
+   controls.forEach(el=>el.disabled=true)
+   try{
+    const result=await accountRequest(op,{business,...values})
+    if(!editor.isConnected)return
+    show(row,result)
+    notify(op==='replySave'?'Email automation saved.':'Retry complete. Check the email status.')
+   }catch(e){notify(e.message)}
+   finally{busy=false;picker.disabled=false;controls.forEach(el=>el.disabled=false)}
+  }
+  form.onsubmit=e=>{
+   e.preventDefault()
+   if(fields.enabled.checked&&!rule.enabled&&!confirm('Send automatic replies to future MetForm enquiries for '+d.name+'?'))return
+   run('replySave',{enabled:fields.enabled.checked,subject:fields.subject.value,message:fields.message.value})
+  }
+  editor.querySelector('#replyReload').onclick=load
+  editor.querySelectorAll('[data-retry]').forEach(btn=>btn.onclick=()=>{
+   const entry=log[Number(btn.dataset.retry)]
+   if(confirm('Retry the saved template to '+entry.email+'?'))run('replyRetry',{event:entry.event_id})
+  })
+ }
+ picker.onchange=load
+ load()
+}

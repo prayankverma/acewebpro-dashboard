@@ -5,10 +5,26 @@ function mailKey():string {
     $file=STORAGE.'smtp.secret';
     return (string)(getenv('ACE_SMTP_PASSWORD') ?: (is_readable($file)?trim(file_get_contents($file)):''));
 }
-function deliver(string $to,string $subject,string $body,string $secret=''):bool{
+function deliver(string $to,string $subject,string $body,string $secret='',array $brand=[]):bool{
     $secret=$secret?:mailKey();
     if(!$secret||!filter_var($to,FILTER_VALIDATE_EMAIL)||!function_exists('curl_init'))return false;
     $mail="From: AceWebPro <".MAILBOX.">\r\nTo: <$to>\r\nDate: ".date(DATE_RFC2822)."\r\nSubject: =?UTF-8?B?".base64_encode($subject)."?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($body));
+    if($brand){
+        $escape=static fn($v)=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+        $encoded=static fn($v)=>'=?UTF-8?B?'.base64_encode($v).'?=';
+        $boundary='ace'.bin2hex(random_bytes(12));
+        $logo=$brand['logo'];
+        $html='<div style="font:16px/1.6 Arial;color:#061a37;max-width:600px;margin:auto;padding:24px">';
+        if($logo)$html.='<img src="cid:business-logo" alt="'.$escape($brand['business']).'" style="max-width:150px">';
+        $html.='<p>'.nl2br($escape($body)).'</p><hr><p>'.$escape($brand['footer']).'</p></div>';
+        $mail='From: '.$encoded($brand['business']).' <'.MAILBOX.">\r\nTo: <$to>\r\n";
+        if($brand['reply'])$mail.='Reply-To: <'.$brand['reply'].">\r\n";
+        $mail.='Date: '.date(DATE_RFC2822)."\r\nSubject: ".$encoded($subject)."\r\nMIME-Version: 1.0\r\n";
+        $mail.="Content-Type: multipart/related; boundary=\"$boundary\"\r\n\r\n--$boundary\r\n";
+        $mail.="Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($html));
+        if($logo)$mail.="--$boundary\r\nContent-Type: image/png\r\nContent-ID: <business-logo>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split($logo);
+        $mail.="--$boundary--\r\n";
+    }
     $stream=fopen('php://memory','r+');
     fwrite($stream,$mail);rewind($stream);
     $ch=curl_init('smtps://smtp.hostinger.com:465');

@@ -40,7 +40,7 @@ function leadAnswers(r){
  const company=extra.filter(([k])=>/^company( name)?$/i.test(k))
  const other=extra.filter(([k])=>!/^company( name)?$/i.test(k))
  const fields=r.form_answers&&extra.length
-  ? [...extra,...mapped.filter(([k,v])=>v&&!extra.some(([label,x])=>x===v||label.toLowerCase()===k.toLowerCase()||(k==='Full Name'&&/^(first|last) name$/i.test(label))))]
+  ? [...extra,...mapped.filter(([k,v])=>v&&!extra.some(([label,x])=>(x===v&&(k!=='Full Name'||/^(?:(?:your|first|last|full|contact|customer|applicant|candidate|client)\s*)*name$|^contact person$/i.test(label)))||label.toLowerCase()===k.toLowerCase()||(k==='Full Name'&&/^(first|last) name$/i.test(label))))]
   : [mapped[0],...company,...mapped.slice(1,4),...other,mapped[4]]
  return fields.map(([label,v])=>[label,leadValue(v).trim()]).filter(([,v])=>v&&(r.form_answers||!/^(?:enter (?:your )?(?:(?:full |company )?name|(?:phone|mobile)(?: number)?|email(?: address)?)|tell us about roles, number of workers, location etc)$/i.test(v)))
 }
@@ -165,7 +165,7 @@ function leadSetup(connected){
  box.className='ldSetup'
  box.setAttribute('aria-label','Connect a MetForm website')
  box.innerHTML='<h2>Connect a MetForm website</h2><p>Install and activate the connector on the company website.</p>'+
- '<a href="acewebpro-metform.zip?v=180" download>Download WordPress plugin</a>'+
+ '<a href="acewebpro-metform.zip?v=190" download>Download WordPress plugin</a>'+
  '<label>Company<select>'+leadOptions(leadFilter.business)+'</select></label><p id="ldStatus"></p>'+
  '<div><button class="blue" id="ldCreate">Create key</button> <button id="ldRevoke">Revoke key</button></div>'+
  '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key. Choose all current and future forms or selected forms only. Exclude sensitive forms, save and submit a test enquiry. Enable Automatically capture all supported enquiry fields for the full entry. Use Custom mapping for any missing contact fields.</p><button id="ldClose">Close</button>'

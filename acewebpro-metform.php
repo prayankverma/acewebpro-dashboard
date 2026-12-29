@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.8.0
+ * Version: 1.9.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -376,7 +376,7 @@ function ace_mf_settings(){
         echo '<option value="'.$mode.'" '.selected($c['mode'],$mode,false).'>'.$label.'</option>';
     }
     echo '</select><p>Only send authorised enquiries to workspace.acewebpro.com. Exclude login, payment, medical and other sensitive forms before enabling all forms. Free text can contain private information.</p>';
-    echo '<p><label><input type="checkbox" name="auto_answers" value="1" '.checked($c['auto_answers'],true,false).'> <strong>Automatically capture all supported enquiry fields</strong></label><br>Uses the form labels and order, including new questions. Overrides manual additional field selections. Turn off to select individual questions. Exclude sensitive forms.</p>';
+    echo '<p><label><input type="checkbox" name="auto_answers" value="1" '.checked($c['auto_answers'],true,false).'> <strong>Automatically capture all supported enquiry fields</strong></label><br>Prefers saved MetForm entries and fills missing answers from the submission. Uses the form labels and order, including new questions. Overrides manual additional field selections. Turn off to select individual questions. Exclude sensitive forms.</p>';
     echo '<p><label><input type="checkbox" name="repair_names" value="1" '.checked(!empty($c['repair_names']),true,false).'> <strong>Repair duplicate field names automatically</strong></label><br>Requires automatic capture. Saving changes enabled published forms and checks future saves. Later duplicate text, textarea, email, telephone, number and URL inputs receive unique names. Review custom mail tags, conditional rules and integrations. The latest pre-repair layout is saved in _ace_mf_before_repair. Disabling stops future repairs and keeps existing changes.</p>';
     if(!$forms)echo '<p>No published forms detected. Check that MetForm is active and publish an enquiry form.</p>';
     echo '<table class="widefat striped"><thead><tr><th>Published form</th><th>Coverage</th><th>Field mapping</th></tr></thead><tbody>';
@@ -424,7 +424,44 @@ function ace_mf_settings(){
     });
     </script>';
 }
+// Keep entry IDs local to each store operation, including nested submissions.
+// Never query the newest entry: concurrent enquiries can belong to different people.
+final class Ace_MF_Entry {
+    private static $stack=[];
+    public static function begin($form){
+        self::$stack[]=['form'=>(int)$form,'ids'=>[],'entry'=>0];
+    }
+    public static function inserted($entry,$form){
+        $i=count(self::$stack)-1;
+        if($i>=0&&self::$stack[$i]['form']===(int)$form)self::$stack[$i]['entry']=(int)$entry;
+    }
+    // Older releases may only expose the WordPress metadata write.
+    public static function added($mid,$post,$key){
+        $i=count(self::$stack)-1;
+        if($i>=0&&$key==='metform_entries__form_data')self::$stack[$i]['ids'][(int)$post]=true;
+    }
+    public static function finish($form,$submitted){
+        $scope=array_pop(self::$stack);
+        if(!$scope||$scope['form']!==(int)$form||!is_array($submitted))return $submitted;
+        $entry=$scope['entry'];
+        if(!$entry&&count($scope['ids'])===1)$entry=key($scope['ids']);
+        if($entry<=0||get_post_type($entry)!=='metform-entry'
+            ||(int)get_post_meta($entry,'metform_entries__form_id',true)!==(int)$form)return $submitted;
+        $saved=get_post_meta($entry,'metform_entries__form_data',true);
+        if(is_string($saved))$saved=json_decode($saved,true);
+        if(!is_array($saved))return $submitted;
+        foreach($saved as $key=>$value){
+            if(!is_string($key)||$value===null||$value===[]||(is_string($value)&&trim($value)===''))continue;
+            $submitted[$key]=$value;
+        }
+        return $submitted;
+    }
+}
+add_action('metform_before_store_form_data',['Ace_MF_Entry','begin'],1,1);
+add_action('added_post_meta',['Ace_MF_Entry','added'],10,3);
+add_action('metform/entries/after_insert',['Ace_MF_Entry','inserted'],10,2);
 add_action('metform_after_store_form_data',function($form_id,$data){
+    $data=Ace_MF_Entry::finish($form_id,$data);
     $id=(int)$form_id;
     $c=ace_mf_config();
     if(!ace_mf_enabled($id,$c)||!is_array($data)||get_post_type($id)!=='metform-form'||get_post_status($id)!=='publish')return;

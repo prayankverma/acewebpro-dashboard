@@ -240,12 +240,40 @@ function leadSetup(connected){
  box.setAttribute('aria-label','Connect a MetForm website')
  box.innerHTML='<h2>Connect a MetForm website</h2><p>Install and activate the connector on the company website.</p>'+
  '<a href="acewebpro-metform.zip?v=1100" download>Download WordPress plugin</a>'+
- '<label>Company<select>'+leadOptions(leadFilter.business)+'</select></label><p id="ldStatus"></p>'+
+ '<div class="ldPicker"><span id="ldCompanyLabel">Company</span><button type="button" id="ldCompany" aria-expanded="false" aria-controls="ldChoices" aria-labelledby="ldCompanyLabel ldCompany"></button><div id="ldChoices" role="group" aria-labelledby="ldCompanyLabel" hidden></div></div><div class="ldLegend"><span class="ldDot active"></span>Key issued <span class="ldDot"></span>No key</div><p id="ldStatus" role="status"></p>'+
  '<div><button class="blue" id="ldCreate">Create key</button> <button id="ldRevoke">Revoke key</button></div>'+
  '<input aria-label="New company key" readonly hidden><p>Copy the new key now. In WordPress, open Settings &rarr; AceWebPro Leads. Enter the key. Choose all current and future forms or selected forms only. Exclude sensitive forms, save and submit a test enquiry. Enable Automatically capture all supported enquiry fields for the full entry. Use Custom mapping for any missing contact fields.</p><button id="ldClose">Close</button>'
  document.body.append(box)
- const select=box.querySelector('select'),key=box.querySelector('input')
+ const select=box.querySelector('#ldCompany'),key=box.querySelector('input'),list=box.querySelector('#ldChoices')
+ select.value=rows.find(r=>r.id===leadFilter.business)?.id||rows[0]?.id||''
+ function label(id){
+  const active=connected.includes(id)
+  return '<span class="ldDot'+(active?' active':'')+'" role="img" aria-label="'+(active?'Key issued':'No key')+'"></span>'+esc(leadName(id))
+ }
+ function toggle(open){
+  list.hidden=!open
+  select.setAttribute('aria-expanded',String(open))
+  if(open)list.querySelector('[aria-current=true]')?.focus()
+ }
+ select.onclick=()=>toggle(list.hidden)
+ list.onclick=e=>{
+  const choice=e.target.closest('button')
+  if(!choice||select.disabled)return
+  select.value=choice.value
+  toggle(false);display();select.focus()
+ }
+ box.addEventListener('click',e=>{if(!e.target.closest('.ldPicker'))toggle(false)})
+ box.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!list.hidden){e.preventDefault();toggle(false);select.focus();return}
+  if(!e.target.closest('.ldPicker')||!['ArrowUp','ArrowDown'].includes(e.key))return
+  e.preventDefault()
+  if(list.hidden){toggle(true);return}
+  const target=e.key==='ArrowUp'?e.target.previousElementSibling:e.target.nextElementSibling
+  if(target?.matches('button'))target.focus()
+ })
  function display(){
+  select.innerHTML=select.value?label(select.value):'No companies'
+  list.innerHTML=rows.map(r=>'<button type="button" value="'+esc(r.id)+'" aria-current="'+(r.id===select.value)+'">'+label(r.id)+'</button>').join('')
   const active=connected.includes(select.value)
   $('#ldStatus').textContent=active?'Key issued. Replacing it stops the previous connection.':'No key issued.'
   $('#ldCreate').textContent=active?'Replace key':'Create key'
@@ -266,7 +294,7 @@ function leadSetup(connected){
   }catch(e){$('#ldStatus').textContent=e.message}
   finally{select.disabled=$('#ldCreate').disabled=$('#ldRevoke').disabled=$('#ldClose').disabled=false}
  }
- select.onchange=display
+
  $('#ldCreate').onclick=()=>change(false)
  $('#ldRevoke').onclick=()=>change(true)
  $('#ldClose').onclick=()=>box.close()

@@ -136,3 +136,19 @@ dialog.ldEntry[open]{display:flex;flex-direction:column}
  .ldPage .ldHead{padding:12px}
  .ldPage .ldControls label:has(#ldForm){flex-basis:42%}
 }
+
+.ldPicker{margin:16px 0 8px;position:relative;color:#000;font-size:13px}
+#ldCompanyLabel{display:block;margin-bottom:5px;font-weight:600}
+.ldPicker button,.ldLegend{display:flex;align-items:center;gap:9px;color:#000}
+.ldPicker button{width:100%;text-align:left;height:auto;min-height:37px;white-space:normal}
+#ldCompany:after{content:"";margin-left:auto;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#ldCompany[aria-expanded=true]:after{transform:rotate(225deg)}
+#ldChoices{position:absolute;top:calc(100% + 4px);width:100%;z-index:2;background:white;border:1px solid #d8e2ee;border-radius:8px;box-shadow:0 8px 20px #061a371a;max-height:min(245px,35vh);overflow:auto}
+#ldChoices[hidden]{display:none}
+#ldChoices button{border:none;border-radius:0;font-weight:400}
+#ldChoices button[aria-current=true]{background:#eaf3ff;font-weight:600}
+#ldChoices button:focus-visible{outline:2px solid #1556cf;outline-offset:-2px}
+.ldLegend{font-size:12px;gap:6px}
+.ldLegend .ldDot+ .ldDot{margin-left:10px}
+.ldDot{display:inline-block;width:9px;height:9px;flex:none;border-radius:50%;background:#939ca8}
+.ldDot.active{background:#099651}

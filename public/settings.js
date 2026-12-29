@@ -264,6 +264,14 @@ function bindReplyPanel(){
   template.innerHTML=sample
   const logo=template.content.querySelector('img')
   if(logo)logo.src='data:image/png;base64,'+row.logo
+  const missing=[]
+  if(!template.content.querySelector('a[href^="tel:"]'))missing.push('Primary phone')
+  if(!template.content.querySelector('a[href^="mailto:"]'))missing.push('Business email')
+  if(missing.length){
+   const hint=document.createElement('p')
+   hint.textContent='To show '+missing.join(' and ')+' in this email, update the business profile under Businesses.'
+   form.querySelector('.mailButtons').before(hint)
+  }
   shadow.append(template.content)
   const accents=[...shadow.querySelectorAll('[style*="#061a37"]')].map(el=>[el,el.getAttribute('style')])
   const message=shadow.querySelector('[data-reply-body]')

@@ -197,7 +197,7 @@ try {
         require_once __DIR__.'/business-backups.php';
         businessBackup($p,$b,$mysql);
     }
-    if (in_array($op,['leadList','leadKey','leadMark','leadConnections'],true)) {
+    if (in_array($op,['leadList','leadKey','leadMark','leadBulk','leadConnections'],true)) {
         if ($account['me']['role']!=='owner') fail('Owner access required.');
         leadDashboard($p,$op,$b);
     }

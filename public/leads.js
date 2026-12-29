@@ -26,7 +26,9 @@ function leadChart(data){
 }
 function leadActions(r){
  const star=r.important?'Remove important mark':'Mark important'
- return '<div class="ldActions">'+(r.spam?'':'<button class="ldStar" data-mark="important" aria-pressed="'+r.important+'" title="'+star+'" aria-label="'+star+'">'+(r.important?'&#9733;':'&#9734;')+'</button>')+
+ const view='<button data-entry>View entry</button>'
+ if(leadFilter.folder==='trash')return '<div class="ldActions">'+view+'<button data-single="restore">Restore</button></div>'
+ return '<div class="ldActions">'+(r.spam?'':'<button class="ldStar" data-mark="important" aria-pressed="'+r.important+'" title="'+star+'" aria-label="'+star+'">'+(r.important?'&#9733;':'&#9734;')+'</button>')+view+
  '<button data-mark="spam">'+(r.spam?'Restore':'Spam')+'</button></div>'
 }
 function leadValue(v){
@@ -45,18 +47,14 @@ function leadAnswers(r){
  return fields.map(([label,v])=>[label,leadValue(v).trim()]).filter(([,v])=>v&&(r.form_answers||!/^(?:enter (?:your )?(?:(?:full |company )?name|(?:phone|mobile)(?: number)?|email(?: address)?)|tell us about roles, number of workers, location etc)$/i.test(v)))
 }
 function leadRow(r){
- const answers=leadAnswers(r)
- const preview=answers.filter(([,v])=>![r.name,r.email,r.phone,r.service].includes(v))
- const snippet=r.message||preview.slice(0,2).map(([k,v])=>k+': '+v).join(' · ')||r.form||'View entry'
  const tel=(r.phone||'').replace(/[^0-9+]/g,'')
  const contact='<div class="ldContact"><span>Mobile:</span>'+(tel?'<a href="tel:'+tel+'">'+esc(r.phone)+'</a>':'<span>&mdash;</span>')+
  '<span>Email:</span>'+(r.email?'<a href="mailto:'+encodeURIComponent(r.email)+'">'+esc(r.email)+'</a>':'<span>&mdash;</span>')+'</div>'
  const time=new Date(r.stamp*1000)
- return '<tr><td><p>'+esc(leadName(r.business))+'</p><small>'+esc(r.form)+'</small></td><td>'+
+ return '<tr><td><input type="checkbox" data-pick value="'+esc(r.id)+'" aria-label="Select '+esc(leadName(r.business)+' '+(r.name||r.form))+'"></td><td><p>'+esc(leadName(r.business))+'</p><small>'+esc(r.form)+'</small></td><td>'+
  (r.name?'<p>'+esc(r.name)+'</p>':'')+contact+'</td><td>'+
- (r.service?'<p>'+esc(r.service)+'</p>':'')+'<div class="ldSnippet">'+esc(snippet)+'</div></td><td>'+
  esc(time.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}))+'<small>'+esc(time.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}))+'</small></td>'+
- '<td><div class="ldActions"><button data-entry>View entry</button>'+leadActions(r)+'</div></td></tr>'
+ '<td>'+leadActions(r)+'</td></tr>'
 }
 function leadDetails(r){
  const box=document.createElement('dialog')
@@ -100,34 +98,60 @@ async function exportLeads(button,total){
  }catch(e){notify(e.message)}
  finally{button.disabled=false;button.textContent=caption}
 }
-function leadToolbar(data){
- return '<div class="ldHead"><div class="ldActions">'+Object.entries({inbox:'Inbox',important:'Important',spam:'Spam'}).map(([key,label])=>'<button data-folder="'+key+'" aria-pressed="'+(leadFilter.folder===key)+'">'+label+' ('+data.tabs[key]+')</button>').join('')+
- '</div><form id="ldFind"><input type="search" aria-label="Search enquiries" placeholder="Search enquiries" maxlength="120" value="'+esc(leadFilter.term)+'"><button>Search</button></form><button id="ldExport" class="blue" '+(data.total?'':'disabled')+'>Export Excel ('+data.total+')</button></div>'
+function leadToolbar(){
+ return '<div class="ldHead"><div class="ldTabs">'+Object.entries({inbox:'Inbox',important:'Important',spam:'Spam',trash:'Trash'}).map(([key,label])=>'<button data-folder="'+key+'">'+label+' <b></b></button>').join('')+
+ '</div><span id="ldUpdated" role="status"></span><form id="ldFind"><input type="search" aria-label="Search enquiries" placeholder="Search enquiries" maxlength="120" value="'+esc(leadFilter.term)+'"><button>Search</button></form></div>'+
+ '<div id="ldBulk" class="ldActions" hidden><strong></strong><button data-do="clear">Clear selection</button><button data-do="important">☆ Mark important</button><button data-do="spam">Mark spam</button><button data-do="inbox">Move to inbox</button><button data-do="trash">Delete selected</button><button data-do="restore">Restore selected</button></div>'
 }
 async function renderLeads(){
  if(!isOwner())return
- const request=++leadRequest, panel=$('#panel')
+ const panel=$('#panel'),request=++leadRequest
+ if(!panel.querySelector('.ldPage')){
+  panel.innerHTML='<div class="ldPage"><div class="ldTop"><button id="ldRefresh">↻ Refresh</button><button id="ldExport" disabled>Export Excel</button></div>'+
+   '<div class="ldControls"><label>Company<select id="ldBusiness"><option value="">All companies</option>'+leadOptions(leadFilter.business)+'</select></label>'+
+   '<label>Form<select id="ldForm" disabled><option>All forms</option></select></label>'+
+   '<label>From<input type="date" id="ldFrom"></label><label>Through<input type="date" id="ldTo"></label>'+
+   '<label>Period<select id="ldPeriod"><option value="">Custom dates</option><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><button id="ldClear">Reset</button></div>'+
+   '<div id="ldChart"></div><section class="ldBox">'+leadToolbar()+
+   '<div class="ldScroll"><table><thead><tr><th><input type="checkbox" id="ldAll" aria-label="Select current page"></th><th>Company / Form</th><th>Contact</th><th>Received</th><th>Actions</th></tr></thead><tbody></tbody></table></div><div id="ldPager"></div></section></div>'
+ }
+ const root=panel.querySelector('.ldPage'),find=q=>root.querySelector(q)
+ const refresh=find('#ldRefresh'),status=find('#ldUpdated'),body=find('tbody'),bulk=find('#ldBulk'),all=find('#ldAll')
  const {start,end}=leadRange()
- panel.innerHTML='<div class="ldPage"><div class="ldControls"><label>Company<select id="ldBusiness"><option value="">All companies</option>'+leadOptions(leadFilter.business)+'</select></label>'+
- '<label>Form<select id="ldForm" disabled><option>All forms</option></select></label>'+
- '<label>From<input type="date" id="ldFrom" value="'+esc(leadFilter.from)+'"></label><label>Through<input type="date" id="ldTo" value="'+esc(leadFilter.to)+'"></label>'+
- '<button id="ldReset">Last 30 days</button><button id="ldRefresh">Refresh</button></div>'+
- '<div id="ldResult" aria-live="polite">Loading enquiries...</div></div>'
- const result=$('#ldResult')
  function reload(){num=1;renderLeads()}
  for(const [selector,key] of [['#ldBusiness','business'],['#ldFrom','from'],['#ldTo','to']]){
-  $(selector).onchange=e=>{leadFilter[key]=e.target.value;leadFilter.form='';reload()}
+  find(selector).value=leadFilter[key]
+  find(selector).onchange=e=>{leadFilter[key]=e.target.value;leadFilter.form='';reload()}
  }
- $('#ldReset').onclick=()=>{Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:'',form:'',term:'',folder:'inbox'});reload()}
- $('#ldRefresh').onclick=()=>renderLeads()
- if(!(start>0&&end>start)){result.textContent='Choose a valid start and end date.';return}
+ const period=find('#ldPeriod')
+ period.value=String([1,7,30,90].find(n=>leadFilter.to===leadDay(0)&&leadFilter.from===leadDay(1-n))||'')
+ period.onchange=()=>{
+  if(!period.value){find('#ldFrom').focus();return}
+  Object.assign(leadFilter,{from:leadDay(1-Number(period.value)),to:leadDay(0),form:''})
+  reload()
+ }
+ find('#ldClear').onclick=()=>{Object.assign(leadFilter,{business:'',form:'',term:'',folder:'inbox'});find('#ldFind input').value='';period.value='30';period.onchange()}
+ refresh.onclick=()=>renderLeads()
+ find('#ldFind').onsubmit=e=>{e.preventDefault();leadFilter.term=find('#ldFind input').value.trim();reload()}
+ root.querySelectorAll('[data-folder]').forEach(el=>el.onclick=()=>{leadFilter.folder=el.dataset.folder;reload()})
+ const size=Math.min(100,Number(tableSize())||10)
+ const query={start,end,business:leadFilter.business,form:leadFilter.form,term:leadFilter.term,folder:leadFilter.folder,page:num,size}
+ const scope=JSON.stringify(query)
+ const current=()=>request===leadRequest&&page===14&&root.isConnected
+ refresh.disabled=true
+ refresh.textContent='↻ Refreshing…'
+ status.textContent=body.children.length?'Updating…':'Loading enquiries…'
+ root.setAttribute('aria-busy','true')
  try{
-  const size=Math.min(100,Number(tableSize())||10)
-  const data=await accountRequest('leadList',{start,end,business:leadFilter.business,form:leadFilter.form,term:leadFilter.term,folder:leadFilter.folder,page:num,size})
-  if(request!==leadRequest||page!==14||!result.isConnected)return
+  if(!(start>0&&end>start))throw Error('Choose a valid date range.')
+  const data=await accountRequest('leadList',query)
+  if(!current())return
   const forms=(data.forms||[]).filter(x=>x.form_name)
-  const select=$('#ldForm')
-  select.innerHTML='<option value="">All forms</option>'+forms.map((x,i)=>'<option value="'+i+'" '+(leadFilter.form===x.form_name&&leadFilter.business===x.business?'selected':'')+'>'+esc((leadFilter.business?'':leadName(x.business)+' · ')+x.form_name)+'</option>').join('')
+  const select=find('#ldForm')
+  const options='<option value="">All forms</option>'+forms.map((x,i)=>'<option value="'+i+'">'+esc((leadFilter.business?'':leadName(x.business)+' · ')+x.form_name)+'</option>').join('')
+  if(select.dataset.options!==options){select.innerHTML=options;select.dataset.options=options}
+  const active=forms.findIndex(x=>x.form_name===leadFilter.form&&x.business===leadFilter.business)
+  select.value=active<0?'':String(active)
   select.disabled=!forms.length
   select.onchange=()=>{
    const item=select.value===''?null:forms[Number(select.value)]
@@ -136,29 +160,79 @@ async function renderLeads(){
    reload()
   }
   num=data.page
-  const max=Math.max(1,Math.ceil(data.total/size))
-  result.innerHTML=leadChart(data)+'<section class="ldBox">'+leadToolbar(data)+
-   '<div class="ldScroll"><table><thead><tr><th>Company</th><th>Contact</th><th>Enquiry</th><th>Received</th><th>Actions</th></tr></thead><tbody>'+
-   (data.items.map(leadRow).join('')||'<tr><td colspan="5">No matching leads</td></tr>')+'</tbody></table></div>'+
-   tablePager(data.total,size,max,size,'main',num,'leads')+'</section>'
-  result.querySelectorAll('[data-business-filter]').forEach(el=>el.onclick=()=>{leadFilter.business=el.dataset.businessFilter;leadFilter.form='';reload()})
-  result.querySelectorAll('[data-folder]').forEach(el=>el.onclick=()=>{leadFilter.folder=el.dataset.folder;reload()})
-  $('#ldExport').onclick=e=>exportLeads(e.currentTarget,data.total)
-  $('#ldFind').onsubmit=e=>{e.preventDefault();leadFilter.term=e.target.querySelector('input').value.trim();reload()}
-  result.querySelectorAll('tbody tr').forEach((tr,i)=>{
-   const item=data.items[i]
-   if(!item)return
-   tr.querySelector('[data-entry]').onclick=()=>leadDetails(item)
-   tr.querySelectorAll('[data-mark]').forEach(button=>button.onclick=async()=>{
-    const field=button.dataset.mark
-    button.disabled=true
-    try{
-     await accountRequest('leadMark',{id:item.id,field,value:!item[field]})
-     if(page===14)renderLeads()
-    }catch(e){notify(e.message);button.disabled=false}
-   })
+  const write=(el,html)=>{if(el._lastHTML!==html){el.innerHTML=html;el._lastHTML=html}}
+  write(find('#ldChart'),leadChart(data))
+  root.querySelectorAll('[data-business-filter]').forEach(el=>el.onclick=()=>{leadFilter.business=el.dataset.businessFilter;leadFilter.form='';reload()})
+  root.querySelectorAll('[data-folder]').forEach(el=>{
+   el.setAttribute('aria-pressed',el.dataset.folder===query.folder)
+   el.querySelector('b').textContent=data.tabs[el.dataset.folder]??0
   })
- }catch(e){result.textContent=e.message}
+  const exportBtn=find('#ldExport')
+  exportBtn.disabled=!data.total
+  exportBtn.onclick=()=>exportLeads(exportBtn,data.total)
+  const checked=()=>Array.from(body.querySelectorAll('[data-pick]:checked'),el=>el.value)
+  const kept=new Set(root._scope===scope?checked():[])
+  root._scope=JSON.stringify({...query,page:num})
+  const trash=query.folder==='trash',spam=query.folder==='spam'
+  const scroll=find('.ldScroll'),left=scroll.scrollLeft,top=scroll.scrollTop
+  write(body,data.items.map(leadRow).join('')||'<tr><td colspan="5">No matching enquiries</td></tr>')
+  scroll.scrollLeft=left;scroll.scrollTop=top
+  write(find('#ldPager'),tablePager(data.total,size,Math.max(1,Math.ceil(data.total/size)),size,'main',num,'leads'))
+  const boxes=[...body.querySelectorAll('[data-pick]')]
+  function selection(){
+   const n=checked().length
+   all.disabled=!boxes.length
+   all.checked=n>0&&n===boxes.length
+   all.indeterminate=n>0&&n<boxes.length
+   bulk.hidden=!n
+   bulk.querySelector('strong').textContent=n+' selected'
+   boxes.forEach(el=>el.closest('tr').classList.toggle('ldChosen',el.checked))
+  }
+  all.onchange=()=>{boxes.forEach(el=>el.checked=all.checked);selection()}
+  async function change(op,params){
+   if(root._saving||root._scope!==JSON.stringify({...query,page:data.page})||root.getAttribute('aria-busy')==='true'||!root.isConnected)return
+   root._saving=true
+   root.setAttribute('data-saving','true')
+   try{
+    await accountRequest(op,params)
+    if(!root.isConnected||page!==14)return
+    if(root._scope===scope&&op==='leadBulk'){boxes.forEach(el=>el.checked=false);selection()}
+    await renderLeads()
+   }catch(e){notify(e.message)}
+   finally{root._saving=false;root.removeAttribute('data-saving')}
+  }
+  function apply(action,ids){
+   if(action==='clear'){boxes.forEach(el=>el.checked=false);selection();return}
+   if(action==='trash'&&!confirm('Move '+ids.length+' selected '+(ids.length===1?'enquiry':'enquiries')+' to Trash? You can restore them later.'))return
+   if(ids.length)change('leadBulk',{action,ids})
+  }
+  bulk.querySelectorAll('[data-do]').forEach(el=>{
+   const key=el.dataset.do
+   el.hidden=key!=='clear'&&(trash?key!=='restore':key==='restore'||(spam?['important','spam'].includes(key):key==='inbox'))
+   el.onclick=()=>apply(key,checked())
+  })
+  boxes.forEach((box,i)=>{
+   const item=data.items[i],tr=box.closest('tr')
+   box.checked=kept.has(item.id)
+   box.onchange=selection
+   tr.querySelector('[data-entry]').onclick=()=>leadDetails(item)
+   tr.querySelectorAll('[data-mark]').forEach(button=>button.onclick=()=>{
+    const field=button.dataset.mark
+    change('leadMark',{id:item.id,field,value:!item[field]})
+   })
+   tr.querySelectorAll('[data-single]').forEach(el=>el.onclick=()=>apply(el.dataset.single,[item.id]))
+  })
+  selection()
+  status.textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+ }catch(e){
+  if(current()){
+   status.textContent=body.children.length?'Update failed · Previous results shown':e.message
+   notify(e.message)
+   if(root._scope!==scope) find('#ldExport').disabled=true
+  }
+ }finally{
+  if(current()){refresh.disabled=false;refresh.textContent='↻ Refresh';root.removeAttribute('aria-busy')}
+ }
 }
 function leadSetup(connected){
  const box=document.createElement('dialog')

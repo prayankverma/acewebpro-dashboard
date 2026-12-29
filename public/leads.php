@@ -102,6 +102,40 @@ function leadDashboard(PDO $p,string $op,array $b):void {
     }
     $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_marks (
         event_id CHAR(64) PRIMARY KEY, important INT NOT NULL DEFAULT 0, spam INT NOT NULL DEFAULT 0)");
+    $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_trash (event_id CHAR(64) PRIMARY KEY)");
+    if($op==='leadBulk'){
+        $ids=$b['ids']??[];
+        $action=$b['action']??'';
+        if(!is_array($ids)||!$ids||count($ids)>100||!in_array($action,['trash','restore','important','spam','inbox'],true))fail('Invalid selection.');
+        foreach($ids as $key)if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))fail('Invalid lead.');
+        $ids=array_values(array_unique($ids));
+        $slots=implode(',',array_fill(0,count($ids),'?'));
+        $mysql=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql';
+        $p->beginTransaction();
+        try{
+            $found=sqlRun($p,"SELECT event_id FROM ace_leads WHERE event_id IN ($slots) ORDER BY event_id".($mysql?' FOR UPDATE':''),$ids)->fetchAll(PDO::FETCH_COLUMN);
+            if(count($found)!==count($ids)){
+                $p->rollBack();
+                fail('Selection changed. Refresh and try again.');
+            }
+            if($action==='restore'){
+                sqlRun($p,"DELETE FROM ace_lead_trash WHERE event_id IN ($slots)",$ids);
+            }elseif($action==='trash'){
+                $tail=$mysql?'ON DUPLICATE KEY UPDATE event_id=event_id':'ON CONFLICT(event_id) DO NOTHING';
+                foreach($found as $key)sqlRun($p,"INSERT INTO ace_lead_trash(event_id) VALUES(?) $tail",[$key]);
+            }else{
+                $field=$action==='important'?'important':'spam';
+                $value=$action==='inbox'?0:1;
+                $tail=$mysql?"ON DUPLICATE KEY UPDATE $field=?":"ON CONFLICT(event_id) DO UPDATE SET $field=?";
+                foreach($found as $key)sqlRun($p,"INSERT INTO ace_lead_marks(event_id,$field) VALUES(?,?) $tail",[$key,$value,$value]);
+            }
+            $p->commit();
+        }catch(Throwable $e){
+            if($p->inTransaction())$p->rollBack();
+            throw $e;
+        }
+        reply(['ok'=>true]);
+    }
     if($op==='leadMark'){
         $event=(string)($b['id']??'');
         $field=$b['field']??'';
@@ -115,7 +149,7 @@ function leadDashboard(PDO $p,string $op,array $b):void {
     $start=(int)($b['start']??0);$end=(int)($b['end']??0);
     if($start<=0||$end<=$start)fail('Check your date range.');
     $args=[$start,$end];
-    $where=' FROM ace_leads l LEFT JOIN ace_lead_marks m ON m.event_id=l.event_id WHERE stamp>=? AND stamp<?';
+    $where=' FROM ace_leads l LEFT JOIN ace_lead_marks m ON m.event_id=l.event_id LEFT JOIN ace_lead_trash t ON t.event_id=l.event_id WHERE stamp>=? AND stamp<?';
     if($id!==''){$where.=' AND business=?';$args[]=$id;}
     // Scope identical form names and IDs to their own company.
     $formExpr=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
@@ -133,10 +167,11 @@ function leadDashboard(PDO $p,string $op,array $b):void {
         $where.=" AND LOWER(payload) LIKE LOWER(?) ESCAPE '!'";
         $args[]='%'.strtr(substr(json_encode($term,JSON_INVALID_UTF8_SUBSTITUTE),1,-1),['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
     }
-    $stats=sqlRun($p,'SELECT COUNT(*) AS n, COALESCE(SUM(spam),0) AS junk, SUM(CASE WHEN important=1 AND spam=0 THEN 1 ELSE 0 END) AS stars'.$where,$args)->fetch(PDO::FETCH_ASSOC);
-    $tabs=['inbox'=>(int)$stats['n']-(int)$stats['junk'],'important'=>(int)$stats['stars'],'spam'=>(int)$stats['junk']];
+    $stats=sqlRun($p,'SELECT COUNT(*) AS n, COUNT(t.event_id) AS removed, SUM(CASE WHEN t.event_id IS NULL AND spam=1 THEN 1 ELSE 0 END) AS junk, SUM(CASE WHEN t.event_id IS NULL AND important=1 AND spam=0 THEN 1 ELSE 0 END) AS stars'.$where,$args)->fetch(PDO::FETCH_ASSOC);
+    $tabs=['inbox'=>(int)$stats['n']-(int)$stats['junk']-(int)$stats['removed'],'trash'=>(int)$stats['removed'],'important'=>(int)$stats['stars'],'spam'=>(int)$stats['junk']];
+    $where.=($b['folder']??'inbox')==='trash'?' AND t.event_id IS NOT NULL':' AND t.event_id IS NULL';
     $where.=match($b['folder']??'inbox'){
-        'spam'=>' AND m.spam=1','important'=>' AND m.spam=0 AND m.important=1',
+        'trash'=>'', 'spam'=>' AND m.spam=1','important'=>' AND m.spam=0 AND m.important=1',
         default=>' AND COALESCE(m.spam,0)=0'
     };
     $counts=sqlRun($p,'SELECT business, COUNT(*) AS total'.$where.' GROUP BY business ORDER BY total DESC',$args)->fetchAll(PDO::FETCH_KEY_PAIR);

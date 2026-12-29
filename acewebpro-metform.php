@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AceWebPro MetForm Leads
  * Description: Automatically maps enquiry fields from MetForm forms to AceWebPro.
- * Version: 1.10.1
+ * Version: 1.11.0
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -120,9 +120,73 @@ add_action('transition_post_status',function($new,$old,$post){
     if($new==='publish'&&$old!=='publish'&&$post->post_type==='metform-form')ace_mf_repair((int)$post->ID,ace_mf_config());
 },20,3);
 
+// Learn only form structure from a logged-in administrator's public page view.
+// No visitor script, answers, cookies or uploaded files are collected.
+add_action('wp_footer',function(){
+    if(!current_user_can('manage_options')||empty(ace_mf_config()['key']))return;
+    $args=wp_json_encode([admin_url('admin-ajax.php'),wp_create_nonce('ace_mf_labels')],JSON_HEX_TAG);
+    echo '<script>(function(url,nonce){';
+    echo <<<'JS'
+const sent=new Map();
+function inspect(){
+    const forms=new Map();
+    for(const el of document.querySelectorAll('input[id^="mfb-"],textarea[id^="mfb-"],select[id^="mfb-"]')){
+        const id=el.id.match(/^mfb-(\d+)-/);
+        if(!id||!el.name||!el.getClientRects().length||! /^(text|email|tel|url|number|date|time|textarea|select-one|select-multiple|radio|checkbox)$/.test(el.type))continue;
+        const name=el.name.replace(/\[\]$/,'');
+        let label=el.closest('fieldset')?.querySelector('legend')?.textContent;
+        if(!/^(radio|checkbox)$/.test(el.type))label='';
+        label=label||el.labels?.[0]?.textContent||el.getAttribute('aria-label');
+        for(let parent=el.parentElement,i=0;!label&&parent&&i<4;i++,parent=parent.parentElement){
+            if(parent.querySelectorAll('input:not([type=hidden]),select,textarea').length>1)break;
+            label=parent.querySelector('label')?.textContent;
+        }
+        if(!label)continue;
+        if(!forms.has(id[1]))forms.set(id[1],new Map());
+        forms.get(id[1]).set(name,{name,label:label.trim().replace(/\s*\*$/,'').trim(),type:el.type});
+    }
+    for(const [id,fields] of forms){
+        const schema=JSON.stringify([...fields.values()]);
+        if(sent.get(id)===schema)continue;
+        sent.set(id,schema);
+        fetch(url,{method:'POST',body:new URLSearchParams({action:'ace_mf_labels',nonce,id,schema})}).catch(()=>sent.delete(id));
+    }
+}
+inspect();
+let timer;
+const watcher=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(inspect,300)});
+watcher.observe(document.body,{childList:true,subtree:true});
+setTimeout(()=>{watcher.disconnect();inspect()},30000);
+JS;
+    echo '})(...'.$args.');</script>';
+},99);
+add_action('wp_ajax_ace_mf_labels',function(){
+    check_ajax_referer('ace_mf_labels','nonce');
+    $id=absint($_POST['id']??0);
+    if(!current_user_can('manage_options')||!ace_mf_enabled($id,ace_mf_config())
+        ||get_post_type($id)!=='metform-form'||get_post_status($id)!=='publish')wp_send_json_error(null,403);
+    $rows=json_decode(wp_unslash($_POST['schema']??''),true);
+    if(!is_array($rows)||count($rows)>150)wp_send_json_error(null,400);
+    $fields=[];
+    foreach($rows as $row){
+        if(!is_array($row)||!is_string($row['name']??null)||!is_string($row['label']??null))continue;
+        $kind=$row['type']??'';
+        if(!in_array($kind,['text','email','tel','url','number','date','time','textarea','select-one','select-multiple','radio','checkbox'],true))continue;
+        if(strpos($kind,'select-')===0)$kind='select';
+        $name=sanitize_text_field($row['name']);
+        $label=sanitize_text_field($row['label']);
+        if($label===''||$name===''||strlen($name)>150)continue;
+        $fields[]=['widgetType'=>'mf-'.$kind,'settings'=>['mf_input_name'=>$name,'mf_input_label'=>$label]];
+    }
+    if($fields)update_post_meta($id,'_ace_visible_fields',wp_slash(['modified'=>get_post_field('post_modified_gmt',$id),'fields'=>$fields]));
+    wp_send_json_success();
+});
+
 // Native builder forms can store their field tree separately from Elementor.
 function ace_mf_builder_fields($id){
-    $sources=[get_post_field('post_content',$id,'raw')];
+    $content=get_post_field('post_content',$id,'raw');
+    $sources=[$content];
+    if(is_string($content)&&has_blocks($content))$sources[]=parse_blocks($content);
     foreach(get_post_custom_keys($id)?:[] as $meta){
         if(preg_match('/(?:metform|mfb|mf_|form_data|form_builder)/i',$meta)
             &&!preg_match('/mail|integration|credential|notification|webhook|backup/i',$meta)){
@@ -158,7 +222,10 @@ function ace_mf_builder_fields($id){
     return $fields;
 }
 function ace_mf_detect($id,$builder=false){
-    $tree=$builder?ace_mf_builder_fields($id):get_post_meta($id,'_elementor_data',true);
+    if($builder==='visible'){
+        $cache=get_post_meta($id,'_ace_visible_fields',true);
+        $tree=is_array($cache)&&($cache['modified']??null)===get_post_field('post_modified_gmt',$id)?($cache['fields']??[]):[];
+    }else $tree=$builder?ace_mf_builder_fields($id):get_post_meta($id,'_elementor_data',true);
     if(is_string($tree))$tree=json_decode($tree,true);
     if(!is_array($tree))$tree=[];
     $tree=array_reverse($tree);
@@ -184,11 +251,12 @@ function ace_mf_detect($id,$builder=false){
             break;
         }
         $check=ace_mf_normalize($label);
-        if(in_array($check,['licencesorcertifications','licensesorcertifications'],true))$check='certifications';
+        if(preg_match('/^licen[cs]es(?:or|and)certifications$/',$check))$check='certifications';
         if(ace_mf_sensitive($check)||preg_match('/birth|health|religion|race|gender|insurance|nationality|ethnicity|taxid|licen[cs]e|socialsecurity|socialinsurance|^sin$/',$check))continue;
         $labels[$raw]=wp_html_excerpt($label,80);
     }
-    return !$labels&&!$builder?ace_mf_detect($id,true):$labels;
+    if($builder)return $labels;
+    return ace_mf_detect($id,'visible')+$labels+ace_mf_detect($id,true);
 }
 function ace_mf_label_key($label){
     return preg_replace('/^(?:please)?(?:enter|type|provide|select|choose)?(?:your)?/','',ace_mf_normalize($label));
@@ -254,23 +322,6 @@ function ace_mf_map($id,$data,$c){
         }
     }
     $labels=ace_mf_detect($id);
-    // Verified fallback for the Red Leaf job application when builder metadata is partial.
-    // Preserve actual form captions on edits. Never include the resume upload.
-    if(!empty($c['auto_answers'])&&(int)$id===827
-        &&in_array(strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST)),['redleafemployment.ca','www.redleafemployment.ca'],true)){
-        $application=[
-            'mf-text-5'=>'Relevant experience or skills','mf-text-6'=>'Licences or certifications',
-            'mf-text-2'=>'Preferred work locations','mf-text-3'=>'Roles or industries of interest',
-            'mf-text-4'=>'Available shifts','mf-firstname'=>'Name','mf-email'=>'Email',
-            'mf-phone'=>'Phone','mf-text'=>'City'
-        ];
-        $labels=array_replace($application,$labels);
-    }
-    // Legacy shortcode #123 has a generic text key. Never apply its captions to other sites.
-    if(!$labels&&!empty($c['auto_answers'])&&(int)$id===123
-        &&in_array(strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST)),['acewebpro.com','www.acewebpro.com'],true)){
-        $labels=['mf-firstname'=>'Name','mf-email'=>'Email','mf-text'=>'Service','mf-textarea'=>'Write Message'];
-    }
     foreach(ace_mf_fields() as $field=>$default){
         if($lead[$field]!==''||$c[$field]===''||($c['overrides'][$id][$field]??'')!=='')continue;
         $aliases=array_map('ace_mf_label_key',explode(',',$c[$field]));
@@ -459,8 +510,9 @@ function ace_mf_settings(){
         foreach(ace_mf_fields() as $field=>$default){
             echo '<p><label>'.esc_html(ace_mf_extras()[$field]??ucfirst($field)).'<br><input name="map['.$id.']['.$field.']" value="'.esc_attr($c['overrides'][$id][$field]??'').'"></label></p>';
         }
-        echo '</details><details><summary>Additional fields (manual mode)</summary><p>Tick the extra answers to include in View Entry and Excel. Mapped answers appear only once. Do not select sensitive information.</p>';
+        echo '</details><details><summary>Detected fields and manual selection</summary><p>Tick the extra answers to include in View Entry and Excel. Mapped answers appear only once. Do not select sensitive information.</p>';
         $detected=ace_mf_detect($id);
+        echo '<p>'.count($detected).' supported fields detected. If labels are missing, open the public form while logged in as administrator, then refresh this page.</p>';
         if($detected)echo '<p><button type="button" class="button ace-mf-toggle">Select all supported fields</button></p>';
         foreach($detected as $raw=>$label){
             $checked=in_array((string)$raw,$c['additional'][$id]??[],true);

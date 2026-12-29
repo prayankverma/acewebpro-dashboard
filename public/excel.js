@@ -54,6 +54,42 @@ async function downloadWorkbook(sheet,filename,values,asBlob=false){
  if(asBlob)return blob
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
+function importSocialRows(headers,lines){
+ const fields=new Map()
+ for(const [network,group] of groups){
+  if(nets.includes(network))for(const [key,label] of Object.entries(group))fields.set(network+' / '+label,key)
+ }
+ const keys=headers.slice(1).map(h=>fields.get(h))
+ if(!keys.length||keys.includes(undefined)||new Set(keys).size!==keys.length)throw Error('Use the Social Media Tracker export with unique platform headers.')
+ if(!lines.length||lines.length>500)throw Error('Import 1-500 rows at a time.')
+ const normalize=name=>(name||'').trim().toLowerCase().replace(/\s+/g,' ')
+ const seen=new Set(),items=[]
+ for(const line of lines){
+  if(line.slice(headers.length).some(Boolean))throw Error('Unexpected data beyond the last platform column.')
+  const changes=[]
+  keys.forEach((key,i)=>{
+   let value=(line[i+1]||'').trim()
+   if(!value)return
+   if(key.endsWith('_Date')&&/^\d+$/.test(value))value=new Date((Number(value)-25569)*day).toISOString().slice(0,10)
+   if(key.endsWith('_url')){
+    const network=key.split('_')[0],href=socialURL(value)
+    const host=href?new URL(href).hostname:''
+    if(!socialHosts[network].some(d=>host===d||host.endsWith('.'+d)))throw Error('Check '+network+' URL for '+line[0])
+   }
+   changes.push([key,value])
+  })
+  if(!changes.length)continue
+  const matches=rows.filter(r=>normalize(r.data.name)===normalize(line[0]))
+  if(matches.length!==1||seen.has(matches[0].id))throw Error('Unknown or repeated company: '+(line[0]||'(blank)'))
+  const record=structuredClone(matches[0])
+  seen.add(record.id)
+  const changed=[]
+  for(const [key,value] of changes)if(record.data[key]!==value){record.data[key]=value;changed.push(key)}
+  if(changed.length){valid(record.data,changed);items.push(record)}
+ }
+ if(!items.length)throw Error('No new social media details to import.')
+ return items
+}
 async function importBook(file){
  if(file.size>8000000)throw Error('Maximum file size is 8 MB');
  let zip=await JSZip.loadAsync(file),parse=async path=>{
@@ -67,7 +103,14 @@ async function importBook(file){
  let v=cell.querySelector('v')?.textContent||'',type=cell.getAttribute('t');
  values[i]=type==='s'?strings[+v]:type==='inlineStr'?cell.querySelector('is')?.textContent:v}
  return values}).filter(x=>x.some(Boolean));
- const incoming=lines.shift(),expected=columns()
+ const incoming=lines.shift()
+ if(incoming?.[0]==='Company'){
+  if(page!==3)throw Error('Open Social Media Tracker to import this file.')
+  const updates=importSocialRows(incoming,lines)
+  updates.socialOnly=true
+  return updates
+ }
+ const expected=columns()
  // Ignore retired columns when importing an earlier workbook.
  const beforeTikTok=expected.slice(0,expected.indexOf('TikTok / Profile URL'))
  const prior=expected.slice(0,expected.indexOf('Search performance / Report date'))

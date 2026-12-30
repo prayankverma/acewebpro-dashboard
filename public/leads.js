@@ -155,7 +155,7 @@ async function renderLeads(){
  root.querySelectorAll('[data-folder]').forEach(el=>el.onclick=()=>{leadFilter.folder=el.dataset.folder;reload()})
  const size=Math.min(100,Number(tableSize())||10)
  const query={start,end,business:leadFilter.business,form:leadFilter.form,term:leadFilter.term,folder:leadFilter.folder,page:num,size}
- const alertSeq=leadBell.latest
+ const alertSeq=leadAlertsState.latest
  const scope=JSON.stringify(query)
  const current=()=>request===leadRequest&&page===14&&root.isConnected
  refresh.disabled=true
@@ -324,56 +324,37 @@ function leadSetup(connected){
  display();box.showModal()
 }
 
-const leadBell={key:'',seen:0,latest:0,count:0,pending:false,failed:false}
-function paintLeadBell(){
- const button=$('#bell'),n=leadBell.count
- button.hidden=preview||!isOwner()
- if(button.hidden)return
- button.innerHTML=icon(5)+(n?'<b>'+n+'</b>':'')+(leadBell.failed?' !':'')
- button.title=leadBell.failed?'Unable to check enquiries. Open inbox':n?n+' new '+(n===1?'enquiry':'enquiries'):'Open enquiry inbox'
- button.setAttribute('aria-label',button.title)
-}
-function renderLeadBell(){
- paintLeadBell()
+const leadAlertsState={key:'',seen:0,latest:0,pending:false}
+function startLeadAlerts(){
  if(preview||!isOwner())return
  const key='aceLeadSeen:'+account.me.email
- if(leadBell.key===key)return
- Object.assign(leadBell,{key,seen:0,latest:0,count:0,failed:false})
- paintLeadBell()
+ if(leadAlertsState.key===key)return
+ Object.assign(leadAlertsState,{key,seen:0,latest:0})
  checkLeadAlerts()
 }
 async function checkLeadAlerts(){
- if(preview||!isOwner()||document.hidden||leadBell.pending||!leadBell.key)return
- const {key}=leadBell
- leadBell.pending=true
+ if(preview||!isOwner()||document.hidden||leadAlertsState.pending||!leadAlertsState.key)return
+ const {key}=leadAlertsState
+ leadAlertsState.pending=true
  try{
-  try{leadBell.seen=Math.max(leadBell.seen,Number(localStorage.getItem(key))||0)}catch{}
-  const after=leadBell.seen
+  try{leadAlertsState.seen=Math.max(leadAlertsState.seen,Number(localStorage.getItem(key))||0)}catch{}
+  const after=leadAlertsState.seen
   const data=await accountRequest('leadAlerts',{after})
-  if(!isOwner()||key!==leadBell.key||after!==leadBell.seen)return
+  if(!isOwner()||key!==leadAlertsState.key||after!==leadAlertsState.seen)return
   if(!Number.isInteger(data.count)||!Number.isInteger(data.latest))throw Error('Invalid notification response')
-  const fresh=data.latest>Math.max(after,leadBell.latest)
-  Object.assign(leadBell,{latest:data.latest,count:data.count,failed:false})
+  const fresh=data.latest>Math.max(after,leadAlertsState.latest)
+  leadAlertsState.latest=data.latest
   if(fresh&&data.count){
    notify(data.count===1?'New enquiry from '+leadName(data.business):data.count+' new enquiries. Latest from '+leadName(data.business))
    if(page===14&&!$('#ldBulk:not([hidden])')&&!document.querySelector('dialog[open]'))renderLeads()
   }
- }catch{leadBell.failed=true}
- finally{leadBell.pending=false;paintLeadBell()}
-}
-function openLeadInbox(){
- if(!isOwner())return
- Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:'',form:'',term:'',folder:'inbox'})
- const search=$('#ldFind input')
- if(search)search.value=''
- go(14)
+ }catch{ /* Retry on the next poll. */ }
+ finally{leadAlertsState.pending=false}
 }
 function acknowledgeLeadAlerts(seq){
- if(seq<=leadBell.seen)return
- leadBell.seen=seq
- try{localStorage.setItem(leadBell.key,String(seq))}catch{}
- if(leadBell.latest<=seq)leadBell.count=0
- paintLeadBell()
+ if(seq<=leadAlertsState.seen)return
+ leadAlertsState.seen=seq
+ try{localStorage.setItem(leadAlertsState.key,String(seq))}catch{}
 }
 if(!window.samples){
  setInterval(checkLeadAlerts,30000)

@@ -153,7 +153,6 @@ header span,
     background: #f8fafc
 }
 
-#bell,
 #menu,
 .link {
     border: none;
@@ -766,10 +765,7 @@ main>header {
     width: min(350px, 45%)
 }
 
-#bell {
-    background: #f1f6ff;
-    margin-right: 10px
-}
+
 
 article {
     padding: 20px 2.3%

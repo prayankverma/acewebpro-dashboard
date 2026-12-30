@@ -180,7 +180,7 @@ function render(){
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';renderLeadBell();
+ $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';startLeadAlerts();
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  $('#search').hidden=page===14
  if(page===4){renderGBP();return}
@@ -388,7 +388,6 @@ document.onchange=e=>{
 $('#file').onchange=async e=>{try{let items=await importBook(e.target.files[0]);if(confirm(items.socialOnly?'Update '+items.length+' businesses from this workbook? Non-empty social tracker cells replace matching values.': 'Import '+items.length+' businesses, replacing fields on '+items.filter(r=>r.rev).length+' existing records?'))await save(items)}catch(err){notify(err.message)}finally{e.target.value=''}};
 $('#menu').onclick=()=>document.body.classList.toggle('fold');
 $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page===6||page===10)go(0);else render()};
-$('#bell').onclick=openLeadInbox;
 $('#add').onclick=()=>{if(page===10)return addTeamUser();if([2,3,4].includes(page))return;if(page===7)return domainForm();draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
 if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{

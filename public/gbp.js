@@ -97,24 +97,7 @@ const auditList=[
  ['logo','Business logo'],['cover','Cover photo'],['photos','Business photos'],['services','Services'],['social','Social links']
 ]
 const auditStates={correct:'Correct',missing:'Missing',update:'Update required',submitted:'Submitted',unchecked:'Unchecked',na:'Not applicable'}
-const profileChoices={active:'Active',suspended:'Suspended',pending:'Verification Pending',closed:'Closed',unverified:'Not Verified',unknown:'Unknown'}
-const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',...profileChoices,duplicate:'Duplicate',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
-function profileStatus(d){
- if(['Suspended','Closed','Duplicate'].includes(d.profile))return d.profile
- if(d.gmb==='Pending')return 'Verification Pending'
- if(d.gmb==='Not Verified')return 'Not Verified'
- if(d.profile==='Active'||d.gmb==='Verified')return 'Active'
- return 'Unknown'
-}
-function setProfileStatus(d,value){
- if(value==='Verification Pending'||value==='Not Verified'){
-  d.profile=''
-  d.gmb=value==='Verification Pending'?'Pending':'Not Verified'
- }else{
-  d.profile=value==='Unknown'?'':value
-  if(value==='Unknown'||(value==='Active'&&d.gmb!=='Verified'))d.gmb=''
- }
-}
+const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',suspended:'Suspended',unverified:'Not Verified',pending:'Pending Verification',verified:'Verified',unknown:'Verification Unknown',active:'Active',closed:'Closed',duplicate:'Duplicate',unrecorded:'Profile Status Unknown',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
 function auditParse(raw){
  try{return JSON.parse(raw||'{}')||{}}catch{return {}}
 }
@@ -140,16 +123,19 @@ function auditSummary(d,review=auditParse(d.gAudit)){
  const elapsed=v=>(Date.parse(today())-Date.parse(v))/86400000
  const due=!d.checkedDate||elapsed(d.checkedDate)>=30
  const late=Object.values(review).some(v=>v?.state==='submitted'&&elapsed(v.since)>=7)
- return {states,pct,due,late,status:profileStatus(d)}
+ return {states,pct,due,late,profile:d.profile||'Unknown',verification:d.gmb||'Unknown'}
 }
 function auditMatch(a,filter){
  if(filter==='all')return true
- if(filter==='correct')return a.pct===100&&a.status==='Active'
- if(Object.hasOwn(profileChoices,filter)||filter==='duplicate')return a.status===auditFilters[filter]
+ if(filter==='correct')return a.pct===100&&a.verification==='Verified'&&a.profile==='Active'
+ const profiles={suspended:'Suspended',active:'Active',closed:'Closed',duplicate:'Duplicate',unrecorded:'Unknown'}
+ const checks={verified:'Verified',unverified:'Not Verified',pending:'Pending',unknown:'Unknown'}
+ if(Object.hasOwn(profiles,filter))return a.profile===profiles[filter]
+ if(Object.hasOwn(checks,filter))return a.verification===checks[filter]
  if(filter==='due'||filter==='late')return a[filter]
  return a.states.includes(filter)
 }
-function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct]}
+function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct,a.profile,a.verification]}
 function auditBadge(d){
  const name=d.name||'Business'
  const logo=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()
@@ -164,16 +150,15 @@ const auditIcons={
  update:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4M13 21h8',
  submitted:'M22 2L2 10l9 3 3 9 8-20zM11 13L22 2',
  suspended:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14',
- closed:'M3 5h18v14H3zM8 9l8 6m0-6l-8 6',
- active:'M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6',
+ verified:'M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6',
  unverified:'M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM9 9l6 6m0-6l-6 6',
  pending:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
  unknown:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 3v.2'
 }
 function auditColor(value){
- if(['Verified','Active','correct','active'].includes(value))return 'green'
- if(['Suspended','Not Verified','Closed','closed','suspended','unverified','missing'].includes(value))return 'red'
- if(['Pending','Verification Pending','Duplicate','pending','update'].includes(value))return 'amber'
+ if(['Verified','Active','correct','verified'].includes(value))return 'green'
+ if(['Suspended','Not Verified','Closed','suspended','unverified','missing'].includes(value))return 'red'
+ if(['Pending','Duplicate','pending','update'].includes(value))return 'amber'
  return ['all','submitted'].includes(value)?'blue':'neutral'
 }
 function auditCards(items,title,keys){
@@ -183,17 +168,17 @@ function auditCards(items,title,keys){
  }).join('')+'</div></section>'
 }
 function renderGBP(){
- const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v})=>[r.data.name,r.data.website,r.data.city,a.status,...v].join(' ').toLowerCase().includes(query))
- const cards=auditCards(items,'Profile overview',['all','correct','missing','update','submitted'])+
-  auditCards(items,'Profile status',Object.keys(profileChoices))
+ const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v})=>[r.data.name,r.data.website,r.data.city,...v].join(' ').toLowerCase().includes(query))
+ const cards=auditCards(items,'Profile overview',['all','correct','missing','update','submitted','suspended'])+
+  auditCards(items,'Verification status',['verified','pending','unverified','unknown'])
  const list=items.filter(x=>auditMatch(x.a,gbpFilter))
- activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete'],list)
+ activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete','Profile status','Verification'],list)
  const choice=tableSize(),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size))
  num=Math.min(num,max)
  const body=list.slice((num-1)*size,num*size).map(({r,a,v})=>[
   '<div class="auCompany">'+auditBadge(r.data)+'<div><b>'+esc(r.data.name)+'</b>'+(a.late?'<small>Follow-up due</small>':a.due?'<small>Review due</small>':'')+'</div></div>',
   ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(auditStates[a.states[i]]+' - '+value)+'">'+auditDot(a.states[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
-  auditMeter(a.pct),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'auAction au-'+auditCombinedColor(r.data))])
+  auditMeter(a.pct),...[a.profile,a.verification].map(value=>'<span class="auPill au-'+auditColor(value)+'">'+esc(value)+'</span>'),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'auAction au-'+auditCombinedColor(r.data))])
  $('#panel').innerHTML=cards+'<section class="auTable">'+
  '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
  Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+(account?.me.role==='viewer'?'':btn('Import Excel','import'))+btn('Export Excel','export','blue')+'</div>'+
@@ -241,12 +226,19 @@ function auditHistory(r){
  return entries.join('')||'<p>No saved changes yet.</p>'
 }
 function auditStatusOptions(d){
- const selected=profileStatus(d)
- const values=Object.values(profileChoices)
- if(selected==='Duplicate')values.push(selected)
- return values.map(value=>'<option'+(selected===value?' selected':'')+'>'+value+'</option>').join('')
+ return ['',...options.profile].map(profile=>{
+  const title=profile||'Profile unknown'
+  const entries=['',...options.gmb].map(gmb=>{
+   const selected=profile===(d.profile||'')&&gmb===(d.gmb||'')
+   const label=!profile&&!gmb?'Unknown':title+' &ndash; '+(gmb||'Verification unknown')
+   return '<option value="'+esc(profile+'|'+gmb)+'"'+(selected?' selected':'')+'>'+label+'</option>'
+  })
+  return '<optgroup label="'+esc(title)+'">'+entries.join('')+'</optgroup>'
+ }).join('')
 }
-function auditCombinedColor(d){return auditColor(profileStatus(d))}
+function auditCombinedColor(d){
+ return auditColor(d.profile&&d.profile!=='Active'?d.profile:d.gmb||d.profile)
+}
 function openAudit(r){
  if(!r||$('#profileAudit'))return
  const record=structuredClone(r),d=record.data,review=auditParse(d.gAudit)
@@ -272,7 +264,7 @@ function openAudit(r){
  }).join('')
  dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
  '<div class="auIntro"><div class="auCompany">'+auditBadge(d)+'<div><h3>'+esc(d.name)+'</h3><a target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a></div></div>'+
- '<div class="auStatuses"><label>Profile status<select data-profile-status>'+auditStatusOptions(d)+'</select></label></div>'+
+ '<div class="auStatuses"><label>Business Profile Status<select data-profile-status>'+auditStatusOptions(d)+'</select></label></div>'+
  '<div class="auRow">Profile completion <b id="auPercent"></b></div><progress max="100" aria-label="Profile completion"></progress></div>'+
  '<div class="auTabs">'+['Contact details','Checklist','History'].map((title,i)=>'<button type="button" data-tabindex="'+i+'">'+title+'</button>').join('')+'</div>'+
  '<div class="auScroll"><div data-pane>'+cards+'</div><div data-pane>'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
@@ -320,9 +312,10 @@ function openAudit(r){
  }
  dlg.onchange=e=>{
   if(!viewer&&e.target.hasAttribute('data-profile-status')){
-   const old=d.gmb
-   setProfileStatus(d,e.target.value)
-   if(old!==d.gmb)setState('gmb','unchecked')
+   const [profile,gmb]=e.target.value.split('|')
+   if(gmb!==(d.gmb||''))setState('gmb','unchecked')
+   d.profile=profile
+   d.gmb=gmb
    error.textContent=''
    refresh()
    return

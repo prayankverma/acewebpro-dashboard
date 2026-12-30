@@ -152,7 +152,7 @@ function renderGBP(){
   auditMeter(a.pct),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'link')])
  $('#panel').innerHTML='<div class="auCards">'+cards+'</div><section class="auTable">'+
  '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
- Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+btn('Export Excel','export','blue')+'</div>'+
+ Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+(account?.me.role==='viewer'?'':btn('Import Excel','import'))+btn('Export Excel','export','blue')+'</div>'+
  (body.length?gridTable(activeGrid,body):'<div class="empty">No matching profiles</div>')+
  '<div class="auLegend">'+Object.entries(auditStates).map(([k,title])=>'<span>'+auditDot(k)+title+'</span>').join('')+'</div>'+
  tablePager(list.length,size,max,choice,'main',num,'businesses')+'</section>'
@@ -163,10 +163,11 @@ function renderGBP(){
   const input=$('.auTools input');input.focus();input.setSelectionRange(selectionStart,selectionStart)
  }
 }
+const auditValueFields=auditList.slice(0,11).filter(([k])=>k!=='maps')
 function auditExport(list){
- return [['Company',...auditContacts.flatMap(([,title])=>[title,'Correct '+title,title+' status']),...auditList.map(x=>x[1]+' check'),'Completion','Last checked','Checked by','Maps URL'],
+ return [['Company',...auditContacts.flatMap(([,title])=>[title,'Correct '+title,title+' status']),...auditList.map(x=>x[1]+' check'),'Completion','Last checked','Checked by','Maps URL',...auditValueFields.map(([,title])=>title),'Business ID','Revision'],
  ...list.map(({r,a})=>[r.data.name,...auditContacts.flatMap(([k,,base],i)=>[r.data[k]||'',auditTarget(r.data,k,base),auditStates[a.states[i]]]),
- ...a.states.slice(4).map(s=>auditStates[s]),a.pct+'%',r.data.checkedDate||'',r.data.gCheckedBy||'',r.data.maps||''])]
+ ...a.states.slice(4).map(s=>auditStates[s]),a.pct+'%',r.data.checkedDate||'',r.data.gCheckedBy||'',r.data.maps||'',...auditValueFields.map(([k])=>r.data[k]||''),r.id,r.rev])]
 }
 function auditActivity(key,value){
  if(!value)return ''

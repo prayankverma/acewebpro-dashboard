@@ -90,7 +90,75 @@ function importSocialRows(headers,lines){
  if(!items.length)throw Error('No new social media details to import.')
  return items
 }
+function importAuditRows(headers,lines){
+ if(account?.me.role==='viewer')throw Error('Viewer access is read-only.')
+ const expected=auditExport([])[0]
+ const legacy=expected.slice(0,expected.indexOf('Maps URL')+1)
+ if(![expected,legacy].some(h=>JSON.stringify(h)===JSON.stringify(headers)))
+  throw Error('Use Export Excel in GMB Tracker and keep the original headers.')
+ if(!lines.length||lines.length>500)throw Error('Import 1-500 profiles at a time.')
+ const normalize=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase()
+ const seen=new Set(),items=[]
+ for(const line of lines){
+  const cell=title=>String(line[headers.indexOf(title)]??'').trim()
+  const name=cell('Company'),id=cell('Business ID')
+  if(line.slice(headers.length).some(Boolean))throw Error('Unexpected columns for '+name)
+  const matches=rows.filter(r=>normalize(r.data.name)===normalize(name)&&(!id||r.id===id))
+  if(!name||matches.length!==1||seen.has(matches[0].id))throw Error('Unknown or duplicate company: '+(name||'(blank)'))
+  const source=matches[0]
+  if(headers.length===expected.length&&(!id||cell('Revision')!==String(source.rev)))
+   throw Error('Missing ID or outdated revision for '+name+'. Export again.')
+  seen.add(source.id)
+  const record=structuredClone(source),d=record.data,review=auditParse(d.gAudit)
+  const changed=[]
+  let dirty=false
+  function apply(k,value,original){
+   if(!value||value===String(original??'').trim())return
+   if(value.length>1200)throw Error('Value too long for '+name)
+   d[k]=value;changed.push(k);dirty=true
+  }
+  for(const field of [...auditContacts,...auditList]){
+   const [k,title,base]=field,contact=base!==undefined
+   const before=auditStatus(source.data,review,field)
+   const count=changed.length
+   if(contact){
+    apply(k,cell(title),d[k])
+    apply('proposed_'+k,cell('Correct '+title),auditTarget(source.data,k,base))
+   }else if(k==='maps')apply(k,cell('Maps URL'),d[k])
+   else if(auditValueFields.includes(field))apply(k,cell(title),d[k])
+   const raw=cell(title+(contact?' status':' check'))
+   const requested=raw?Object.keys(auditStates).find(key=>normalize(auditStates[key])===normalize(raw)):before
+   const error=()=>Error(name+' / '+title+': check the value and status.')
+   if(!requested)throw error()
+   const edited=changed.length!==count
+   if(!edited&&requested===before)continue
+   let state=requested
+   if(edited&&requested===before){
+    const target=contact&&auditTarget(d,k,base)
+    state=target&&d[k]&&normal(base,target)===normal(base,d[k])?'correct':'unchecked'
+   }
+   if(state==='submitted'&&contact&&!auditTarget(d,k,base))throw error()
+   if(state==='missing'&&d[k]&&(contact||k==='maps'||auditValueFields.includes(field)))throw error()
+   review[k]={state,since:today()}
+   const effective=auditStatus(d,review,field)
+   if(requested!==before&&effective!==state)throw error()
+   review[k].state=effective
+   dirty=true
+  }
+  if(!dirty)continue
+  valid(d,changed)
+  d.gAudit=JSON.stringify(review)
+  d.checkedDate=today()
+  d.gCheckedBy=account?.me.name||account?.me.email||'Preview'
+  d.gReviewStamp=String(Date.now())
+  items.push(record)
+ }
+ if(!items.length)throw Error('No new GMB details to import.')
+ items.auditOnly=true
+ return items
+}
 async function importBook(file){
+ const tracker=page
  if(file.size>8000000)throw Error('Maximum file size is 8 MB');
  let zip=await JSZip.loadAsync(file),parse=async path=>{
  let entry=zip.file(path);if(!entry||entry._data.uncompressedSize>20000000)throw Error('Use a smaller Ace template workbook');
@@ -104,6 +172,8 @@ async function importBook(file){
  values[i]=type==='s'?strings[+v]:type==='inlineStr'?cell.querySelector('is')?.textContent:v}
  return values}).filter(x=>x.some(Boolean));
  const incoming=lines.shift()
+ if(page!==tracker)throw Error('Reopen the tracker and import again.')
+ if(tracker===4)return importAuditRows(incoming,lines)
  if(incoming?.[0]==='Company'){
   if(page!==3)throw Error('Open Social Media Tracker to import this file.')
   const updates=importSocialRows(incoming,lines)

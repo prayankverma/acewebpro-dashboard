@@ -393,7 +393,7 @@ document.onchange=e=>{
  if(filter){filters[filter]=v;num=1;render();if(page!==1)$('#filters').style.display='grid'}
  if(p){pref[p]=+v;localStorage.setItem('acePref',JSON.stringify(pref))}
 };
-$('#file').onchange=async e=>{try{let items=await importBook(e.target.files[0]);if(confirm(items.socialOnly?'Update '+items.length+' businesses from this workbook? Non-empty social tracker cells replace matching values.': 'Import '+items.length+' businesses, replacing fields on '+items.filter(r=>r.rev).length+' existing records?'))await save(items)}catch(err){notify(err.message)}finally{e.target.value=''}};
+$('#file').onchange=async e=>{try{let items=await importBook(e.target.files[0]);if(confirm(items.auditOnly?'Update '+items.length+' GMB profiles in AceWebPro? Blank cells keep saved values. No changes will be sent to Google.':items.socialOnly?'Update '+items.length+' businesses from this workbook? Non-empty social tracker cells replace matching values.': 'Import '+items.length+' businesses, replacing fields on '+items.filter(r=>r.rev).length+' existing records?'))await save(items)}catch(err){notify(err.message)}finally{e.target.value=''}};
 $('#menu').onclick=()=>document.body.classList.toggle('fold');
 $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page===6||page===10)go(0);else render()};
 $('#add').onclick=()=>{if(page===10)return addTeamUser();if([2,3,4].includes(page))return;if(page===7)return domainForm();draft=newRow();tab=0;show()};

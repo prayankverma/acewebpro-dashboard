@@ -14,7 +14,7 @@
 .auCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:20px}
 .auCards .auCard{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px;text-align:left;color:#061a37;font-size:14px;font-weight:600;white-space:normal}
 .auCard.chosen{border-color:#2362dd;box-shadow:0 0 0 1px #2362dd}
-.auCard b{font-size:28px;line-height:1;color:var(--ink,#061a37)}
+.auCards .auCard b{font-size:28px;font-weight:500;line-height:1;color:var(--ink,#061a37)}
 :is(.auCard,.auDot,.auSelect).correct{--ink:#087741;--dot:#10ad61;--tint:#eaf9ef}
 :is(.auCard,.auDot,.auSelect).missing{--ink:#c11e32;--dot:#ed3347;--tint:#fff1f2}
 :is(.auCard,.auDot,.auSelect).update{--ink:#a94b00;--dot:#f18a0a;--tint:#fff6e6}

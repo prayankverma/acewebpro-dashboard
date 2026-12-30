@@ -176,7 +176,7 @@ function render(){
 
  $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare business records with Google Business Profiles','Based on saved statuses and dates','Dashboard preferences and integrations','Renewals and certificates',null,'Saved field changes across current businesses','Manage team members and access.','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop','MetForm leads by business'][page];
  $('nav').innerHTML=[0,1,2,13,11,12,3,4,7,...(isOwner()?[14]:[]),9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===(isOwner()?14:9)?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
- $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
+ $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').hidden=!preview;$('#account').textContent=preview?'Preview mode':'';
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  renderProfileMenu()

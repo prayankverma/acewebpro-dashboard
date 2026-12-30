@@ -178,7 +178,7 @@ function renderGBP(){
  const body=list.slice((num-1)*size,num*size).map(({r,a,v})=>[
   '<div class="auCompany">'+auditBadge(r.data)+'<div><b>'+esc(r.data.name)+'</b>'+(a.late?'<small>Follow-up due</small>':a.due?'<small>Review due</small>':'')+'</div></div>',
   ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(auditStates[a.states[i]]+' - '+value)+'">'+auditDot(a.states[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
-  auditMeter(a.pct),...[a.profile,a.verification].map(value=>'<span class="auPill au-'+auditColor(value)+'">'+esc(value)+'</span>'),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'link')])
+  auditMeter(a.pct),...[a.profile,a.verification].map(value=>'<span class="auPill au-'+auditColor(value)+'">'+esc(value)+'</span>'),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'auAction au-'+auditCombinedColor(r.data))])
  $('#panel').innerHTML=cards+'<section class="auTable">'+
  '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
  Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+(account?.me.role==='viewer'?'':btn('Import Excel','import'))+btn('Export Excel','export','blue')+'</div>'+
@@ -225,6 +225,20 @@ function auditHistory(r){
  }
  return entries.join('')||'<p>No saved changes yet.</p>'
 }
+function auditStatusOptions(d){
+ return ['',...options.profile].map(profile=>{
+  const title=profile||'Profile unknown'
+  const entries=['',...options.gmb].map(gmb=>{
+   const selected=profile===(d.profile||'')&&gmb===(d.gmb||'')
+   const label=!profile&&!gmb?'Unknown':title+' &ndash; '+(gmb||'Verification unknown')
+   return '<option value="'+esc(profile+'|'+gmb)+'"'+(selected?' selected':'')+'>'+label+'</option>'
+  })
+  return '<optgroup label="'+esc(title)+'">'+entries.join('')+'</optgroup>'
+ }).join('')
+}
+function auditCombinedColor(d){
+ return auditColor(d.profile&&d.profile!=='Active'?d.profile:d.gmb||d.profile)
+}
 function openAudit(r){
  if(!r||$('#profileAudit'))return
  const record=structuredClone(r),d=record.data,review=auditParse(d.gAudit)
@@ -250,7 +264,7 @@ function openAudit(r){
  }).join('')
  dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
  '<div class="auIntro"><div class="auCompany">'+auditBadge(d)+'<div><h3>'+esc(d.name)+'</h3><a target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a></div></div>'+
- '<div class="auPair auStatuses"><label>Profile status<select data-value="profile">'+choices(options.profile,d.profile,'Unknown')+'</select></label><label>Verification<select data-value="gmb">'+choices(options.gmb,d.gmb,'Unknown')+'</select></label></div>'+
+ '<div class="auStatuses"><label>Business Profile Status<select data-profile-status>'+auditStatusOptions(d)+'</select></label></div>'+
  '<div class="auRow">Profile completion <b id="auPercent"></b></div><progress max="100" aria-label="Profile completion"></progress></div>'+
  '<div class="auTabs">'+['Contact details','Checklist','History'].map((title,i)=>'<button type="button" data-tabindex="'+i+'">'+title+'</button>').join('')+'</div>'+
  '<div class="auScroll"><div data-pane>'+cards+'</div><div data-pane>'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
@@ -269,7 +283,9 @@ function openAudit(r){
   review[k]={state,since:state===review[k]?.state?review[k].since:today()}
  }
  function refresh(){
-  for(const key of ['profile','gmb'])control(key).className='au-'+auditColor(d[key])
+  const color='au-'+auditCombinedColor(d)
+  find('[data-profile-status]').className=color
+  if(!viewer)find('[data-save]').className='auAction '+color
   const a=auditSummary(d,review)
   find('progress').value=a.pct
   find('#auPercent').textContent=a.pct+'%'
@@ -295,6 +311,15 @@ function openAudit(r){
   refresh()
  }
  dlg.onchange=e=>{
+  if(!viewer&&e.target.hasAttribute('data-profile-status')){
+   const [profile,gmb]=e.target.value.split('|')
+   if(gmb!==(d.gmb||''))setState('gmb','unchecked')
+   d.profile=profile
+   d.gmb=gmb
+   error.textContent=''
+   refresh()
+   return
+  }
   const k=e.target.dataset.state
   if(!k||viewer)return
   const state=e.target.value,field=fields.find(x=>x[0]===k)
@@ -302,7 +327,7 @@ function openAudit(r){
   if(state==='submitted'&&field[2]!==undefined&&!auditTarget(d,k,field[2]))error.textContent='Enter the correct details before marking them submitted.'
   else if(state==='correct'&&field[2]!==undefined&&auditTarget(d,k,field[2])&&normal(field[2],d[k])!==normal(field[2],auditTarget(d,k,field[2])))error.textContent='Confirm the correct details are live on Google first.'
   else if(state==='missing'&&control(k)?.value.trim())error.textContent='Clear the current value before marking it missing.'
-  else if(state==='correct'&&control(k)&&!d[k])error.textContent='Enter the current value first.'
+  else if(state==='correct'&&(control(k)||k==='gmb')&&!d[k])error.textContent='Enter the current value first.'
   else setState(k,state)
   refresh()
  }

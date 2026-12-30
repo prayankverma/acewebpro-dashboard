@@ -202,7 +202,7 @@ try {
         if($account['me']['role']!=='owner')fail('Owner access required.');
         autoSettings($p,$op,$b,$account['me']['email']);
     }
-    if (in_array($op,['leadList','leadKey','leadMark','leadBulk','leadConnections'],true)) {
+    if (in_array($op,['leadAlerts','leadList','leadKey','leadMark','leadBulk','leadConnections'],true)) {
         if ($account['me']['role']!=='owner') fail('Owner access required.');
         leadDashboard($p,$op,$b);
     }

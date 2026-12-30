@@ -155,6 +155,7 @@ async function renderLeads(){
  root.querySelectorAll('[data-folder]').forEach(el=>el.onclick=()=>{leadFilter.folder=el.dataset.folder;reload()})
  const size=Math.min(100,Number(tableSize())||10)
  const query={start,end,business:leadFilter.business,form:leadFilter.form,term:leadFilter.term,folder:leadFilter.folder,page:num,size}
+ const alertSeq=leadBell.latest
  const scope=JSON.stringify(query)
  const current=()=>request===leadRequest&&page===14&&root.isConnected
  refresh.disabled=true
@@ -196,6 +197,7 @@ async function renderLeads(){
   const scroll=find('.ldScroll'),left=scroll.scrollLeft,top=scroll.scrollTop
   write(body,data.items.map(leadRow).join('')||'<tr><td colspan="6">No matching enquiries</td></tr>')
   scroll.scrollLeft=left;scroll.scrollTop=top
+  if(!document.hidden&&query.folder==='inbox'&&!query.business&&!query.form&&!query.term&&data.page===1&&leadFilter.from<=leadDay(-7)&&leadFilter.to>=leadDay(0))acknowledgeLeadAlerts(alertSeq)
   write(find('#ldPager'),tablePager(data.total,size,Math.max(1,Math.ceil(data.total/size)),size,'main',num,'leads'))
   const boxes=[...body.querySelectorAll('[data-pick]')]
   function selection(){
@@ -320,4 +322,60 @@ function leadSetup(connected){
  box.oncancel=e=>{if(select.disabled)e.preventDefault()}
  box.onclose=()=>{box.remove();if(page===14)renderLeads()}
  display();box.showModal()
+}
+
+const leadBell={key:'',seen:0,latest:0,count:0,pending:false,failed:false}
+function paintLeadBell(){
+ const button=$('#bell'),n=leadBell.count
+ button.hidden=preview||!isOwner()
+ if(button.hidden)return
+ button.innerHTML=icon(5)+(n?'<b>'+n+'</b>':'')+(leadBell.failed?' !':'')
+ button.title=leadBell.failed?'Unable to check enquiries. Open inbox':n?n+' new '+(n===1?'enquiry':'enquiries'):'Open enquiry inbox'
+ button.setAttribute('aria-label',button.title)
+}
+function renderLeadBell(){
+ paintLeadBell()
+ if(preview||!isOwner())return
+ const key='aceLeadSeen:'+account.me.email
+ if(leadBell.key===key)return
+ Object.assign(leadBell,{key,seen:0,latest:0,count:0,failed:false})
+ paintLeadBell()
+ checkLeadAlerts()
+}
+async function checkLeadAlerts(){
+ if(preview||!isOwner()||document.hidden||leadBell.pending||!leadBell.key)return
+ const {key}=leadBell
+ leadBell.pending=true
+ try{
+  try{leadBell.seen=Math.max(leadBell.seen,Number(localStorage.getItem(key))||0)}catch{}
+  const after=leadBell.seen
+  const data=await accountRequest('leadAlerts',{after})
+  if(!isOwner()||key!==leadBell.key||after!==leadBell.seen)return
+  if(!Number.isInteger(data.count)||!Number.isInteger(data.latest))throw Error('Invalid notification response')
+  const fresh=data.latest>Math.max(after,leadBell.latest)
+  Object.assign(leadBell,{latest:data.latest,count:data.count,failed:false})
+  if(fresh&&data.count){
+   notify(data.count===1?'New enquiry from '+leadName(data.business):data.count+' new enquiries. Latest from '+leadName(data.business))
+   if(page===14&&!$('#ldBulk:not([hidden])')&&!document.querySelector('dialog[open]'))renderLeads()
+  }
+ }catch{leadBell.failed=true}
+ finally{leadBell.pending=false;paintLeadBell()}
+}
+function openLeadInbox(){
+ if(!isOwner())return
+ Object.assign(leadFilter,{from:leadDay(-29),to:leadDay(0),business:'',form:'',term:'',folder:'inbox'})
+ const search=$('#ldFind input')
+ if(search)search.value=''
+ go(14)
+}
+function acknowledgeLeadAlerts(seq){
+ if(seq<=leadBell.seen)return
+ leadBell.seen=seq
+ try{localStorage.setItem(leadBell.key,String(seq))}catch{}
+ if(leadBell.latest<=seq)leadBell.count=0
+ paintLeadBell()
+}
+if(!window.samples){
+ setInterval(checkLeadAlerts,30000)
+ document.addEventListener('visibilitychange',checkLeadAlerts)
 }

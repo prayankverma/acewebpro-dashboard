@@ -14,6 +14,11 @@ function leadSchema(PDO $p):void {
     if(!$index)$p->exec('CREATE INDEX IF NOT EXISTS lead_dates ON ace_leads(stamp,business)');
 }
 
+function leadAlertSchema(PDO $p):void {
+    $seq=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'BIGINT AUTO_INCREMENT PRIMARY KEY':'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $p->exec("CREATE TABLE IF NOT EXISTS ace_lead_alerts (seq $seq, event_id CHAR(64) NOT NULL UNIQUE)");
+}
+
 function receiveLead(PDO $p,array $b,string $key):void {
     if(!preg_match('/^[a-f0-9]{64}$/D',$key)){http_response_code(401);exit;}
     $id=sqlRun($p,'SELECT k.business FROM ace_lead_keys k JOIN ace_business b ON b.id=k.business WHERE k.digest=?',[hash('sha256',$key)])->fetchColumn();
@@ -80,13 +85,39 @@ function receiveLead(PDO $p,array $b,string $key):void {
         reply(['accepted'=>true,'synced'=>true]);
     }
     $tail=$p->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'ON DUPLICATE KEY UPDATE event_id=event_id':'ON CONFLICT(event_id) DO NOTHING';
+    if(!$replay){
+        leadAlertSchema($p);
+        $p->beginTransaction();
+    }
     $insert=sqlRun($p,"INSERT INTO ace_leads(event_id,business,stamp,payload) VALUES(?,?,?,?) $tail",
         [$eventId,$id,$stamp,$payload]);
-    if(!$replay&&$insert->rowCount()===1)autoNewLead($p,$id,$eventId,$data);
+    if(!$replay){
+        $added=$insert->rowCount()===1;
+        if($added)sqlRun($p,'INSERT INTO ace_lead_alerts(event_id) VALUES(?)',[$eventId]);
+        $p->commit();
+        if($added)autoNewLead($p,$id,$eventId,$data);
+    }
     reply(['accepted'=>true,'synced'=>$replay]);
 }
 
 function leadDashboard(PDO $p,string $op,array $b):void {
+    if($op==='leadAlerts'){
+        if(empty($_SESSION['alertsReady'])){
+            leadSchema($p);
+            leadAlertSchema($p);
+            $_SESSION['alertsReady']=true;
+        }
+        $after=max(0,(int)($b['after']??0));
+        $result=sqlRun($p,"SELECT a.seq,l.business FROM ace_lead_alerts a
+            JOIN ace_leads l ON l.event_id=a.event_id
+            LEFT JOIN ace_lead_trash t ON t.event_id=a.event_id
+            LEFT JOIN ace_lead_marks m ON m.event_id=a.event_id
+            WHERE a.seq>? AND t.event_id IS NULL AND COALESCE(m.spam,0)=0 ORDER BY a.seq DESC",[$after]);
+        $latest=$result->fetch(PDO::FETCH_ASSOC);
+        $count=$latest?1:0;
+        while($result->fetchColumn()!==false)$count++;
+        reply(['count'=>$count,'latest'=>(int)($latest['seq']??$after),'business'=>$latest['business']??'']);
+    }
     leadSchema($p);
     $id=(string)($b['business']??'');
     if($op==='leadConnections'){

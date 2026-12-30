@@ -5,7 +5,7 @@ function networkGroup(n){
  return [n,['url:Profile URL','user:Username','email:Registered email','phone:Registered phone','status:Account status','Date:Last updated','notes:Remarks'].map(x=>n+'_'+x).join('|')]
 }
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),
-pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker','Reminders','Settings','Domains & Hosting',null,'Activity','Users','Search Console','Google Analytics','PageSpeed Insights','Enquiry Tracker'],
+pages=['Dashboard','Businesses','Website Tracker','Social Media Tracker','GMB Tracker',null,'Settings','Domains & Hosting',null,'Activity','Users','Search Console','Google Analytics','PageSpeed Insights','Enquiry Tracker'],
 nets=['Facebook','Instagram','LinkedIn','YouTube','X','TikTok'],
 paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 21V4h12v17M15 9h6v12H2M7 8h4M7 12h4M7 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2','M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 17h18l-2-5V9a7 7 0 0 0-14 0v3zM10 20q2 3 4 0','M3 6h18M3 12h18M3 18h18M8 4v4M16 10v4M10 16v4','M2 20L12 3l10 17zM12 9v4M12 16v.2','M4 12l5 5L20 6','M12 3v9l5 3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M4 20V12M11 20V4M18 20V8','M2 19a10 10 0 1 1 20 0H2ZM12 15l5-6M11 15a1 1 0 1 0 2 0 1 1 0 1 0-2 0'],
 icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[n]+'"/></svg>',
@@ -75,27 +75,6 @@ async function save(items,op='save'){
  if(busy)return;busy=true;
  try{if(await api(op,items)){drawer.close();render();notify(op==='delete'?'Business deleted':'Changes saved');return true}}catch(e){notify(e.message)}finally{busy=false}
 }
-function reminders(r){
- let d=gbpDisplay(r),list=[],push=(text,target,level='amber')=>list.push({r,text,target,level});
- for(let [k,title] of [['domainDate','Domain'],['hostDate','Hosting'],['sslDate','SSL']]){
- let days=(Date.parse(expiry(d,k))-Date.parse(today()))/day;
- if(days<=pref.days)push(title+(days<0?' expired ':' expires ')+expiry(d,k),k==='hostDate'?6:k==='domainDate'?7:1,days<=0?'red':'amber')}
- for(const item of domainRows(r).slice(1)){
- const days=(Date.parse(item.end)-Date.parse(today()))/day
- if(days<=pref.days)list.push({r,text:item.name+(days<0?' expired ':' expires ')+item.end,domainKey:item.key,level:days<=0?'red':'amber'})
- }
- if(['Down / Issue','Offline'].includes(d.site))push('Website down',1,'red');
- if(['Expired','Missing'].includes(d.ssl)&&!d.sslDate)push('SSL '+d.ssl,1,'red');
- if(d.gmb!=='Verified')push('GMB verification · '+(d.gmb||'Not recorded'),3);
- if(changed(r))push('GMB contact details changed',3);
- if(pairs.some(([a,b])=>diff(d,a,b)))push('GMB contact mismatch',3,'red');
- let missing=nets.filter(n=>socialMissing(d,n));
-
- if(missing.length)push('Review social profiles · '+missing.join(', '),2);
- if(d.ga!=='Connected')push('GA4 · '+(d.ga||'Missing'),12);
- if(d.gsc!=='Verified')push('Search Console · '+(d.gsc||'Pending'),5);
- return list
-}
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
 function pill(r,k){
  let v=k==='gmb'?gbpDisplay(r).gmb:r.data[k]
@@ -133,7 +112,7 @@ function hostPanel(){if(!isOwner()&&!preview)return '';
  const matches=hp.domains.map(x=>({...x,links:linked.get(x.domain)||[]}))
  const missing=matches.filter(x=>!x.links.length).length
  return `<div class="hp"><div class="row"><h2>Hostinger</h2><span></span><b class="pill ${hp.error?'red':hp.configured?'green':'grey'}">${preview?'Preview':hp.error?'Sync failed':hp.configured?'Token configured':'Not configured'}</b></div>
- <p>${preview?'Open the PHP dashboard to connect. This preview cannot access your token.':!hp.configured?'Run Connect-Hostinger.cmd locally and restart the dashboard, or set ACE_HOSTINGER_TOKEN on the server.':'Read-only domain portfolio. Synced dates take priority for reminders. Manual dates are preserved.'}</p>
+ <p>${preview?'Open the PHP dashboard to connect. This preview cannot access your token.':!hp.configured?'Run Connect-Hostinger.cmd locally and restart the dashboard, or set ACE_HOSTINGER_TOKEN on the server.':'Read-only domain portfolio. Synced dates take priority. Manual dates are preserved.'}</p>
  <div class="hpActions">${button('Test connection','hostTest')}${button(hostBusy?'Working…':'Sync now','sync')}${button(hp.daily?'Disable daily sync':'Enable daily sync',hp.daily?'dailyOff':'dailyOn',ready||(!preview&&!hostBusy&&hp.daily))}</div>
  <p>Last successful sync · ${hp.synced?date(hp.synced):'Never'} &nbsp; / &nbsp; Daily sync ${hp.daily?'on · while signed in':'off'}</p>
  <div role="status">${esc(hostMessage)}</div>${hp.error?'<p class="red">'+esc(hp.error)+' Showing last saved data.</p>':''}
@@ -196,12 +175,12 @@ function render(){
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
  $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare business records with Google Business Profiles','Based on saved statuses and dates','Dashboard preferences and integrations','Renewals and certificates',null,'Saved field changes across current businesses','Manage team members and access.','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop','MetForm leads by business'][page];
- $('nav').innerHTML=[0,1,2,13,11,12,3,4,7,...(isOwner()?[14]:[]),5,9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===(isOwner()?14:5)?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
+ $('nav').innerHTML=[0,1,2,13,11,12,3,4,7,...(isOwner()?[14]:[]),9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===(isOwner()?14:9)?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
- $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';$('#bell').innerHTML=icon(5)+rows.flatMap(reminders).length;
+ $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';renderLeadBell();
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  $('#search').hidden=page===14
  if(page===4){renderGBP();return}
@@ -212,7 +191,7 @@ function render(){
  if(page===10&&isOwner()){$('#panel').innerHTML=usersPage();return}
  if(page===6){renderSettings();return}
  let subset=rows.filter(r=>(page===7||Object.keys(labels).map(k=>r.data[k]).join(' ').toLowerCase().includes(query))&&Object.entries(filters).every(([k,v])=>!v||(page===1&&v==='Not recorded'?!gbpDisplay(r)[k]:gbpDisplay(r)[k]===v))&&(metric<0||metrics[metric][3](gbpDisplay(r))));
- let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):page===5?subset.flatMap(reminders):subset.map(r=>({r})),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size));num=Math.min(num,max);
+ let list=page===7?subset.flatMap(domainRows).filter(x=>[x.r.data.name,x.name,x.state,x.end].join(' ').toLowerCase().includes(query)):page===9?subset.flatMap(r=>r.log.map(entry=>({r,entry}))).sort((a,b)=>b.entry[3]-a.entry[3]):subset.map(r=>({r})),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size));num=Math.min(num,max);
  let heads=[['Website','GA4','GSC','GMB'],['Phone','Website','Email','Last updated'],['Website URL','Status','Technology','Domain expiry','Hosting expiry','SSL','GA4','GSC'],nets,['Current phone','Current website','Location','Status','Rating'],['Reminder','Last updated'],[],['Domain','Domain status','Domain expiry','Remaining'],[],['Field','Before','After','Updated','Changed by'],[],['Website','API sync','GSC','Sitemap','Report date','Clicks','Impressions','CTR','Avg. position']][page];
  activeGrid=gridLayout(heads,list);
  if(page===1&&businessSort!=='custom'){
@@ -308,7 +287,7 @@ function valid(d,keys){
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
-function go(i){page=Number(i);num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();if(i===4)syncGBP()}
+function go(i){page=Number(i)===5?0:Number(i);num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();if(i===4)syncGBP()}
 async function copy(v){try{await navigator.clipboard.writeText(v);notify('Copied')}catch{prompt('Copy details',v)}}
 document.onclick=async e=>{
  document.querySelectorAll('.portfolio #panel details[open]').forEach(el=>{if(!el.contains(e.target))el.open=false})
@@ -409,7 +388,7 @@ document.onchange=e=>{
 $('#file').onchange=async e=>{try{let items=await importBook(e.target.files[0]);if(confirm(items.socialOnly?'Update '+items.length+' businesses from this workbook? Non-empty social tracker cells replace matching values.': 'Import '+items.length+' businesses, replacing fields on '+items.filter(r=>r.rev).length+' existing records?'))await save(items)}catch(err){notify(err.message)}finally{e.target.value=''}};
 $('#menu').onclick=()=>document.body.classList.toggle('fold');
 $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();num=1;if(page===6||page===10)go(0);else render()};
-$('#bell').onclick=()=>go(5);
+$('#bell').onclick=openLeadInbox;
 $('#add').onclick=()=>{if(page===10)return addTeamUser();if([2,3,4].includes(page))return;if(page===7)return domainForm();draft=newRow();tab=0;show()};
 login.oncancel=e=>e.preventDefault();
 if(preview){document.body.classList.remove("locked");rows=window.samples.map(data=>({...newRow(),rev:1,data:{...defaults(),...data}}));render()}else api().then(ok=>{
@@ -487,7 +466,7 @@ function focusList(){
  return '<h2>Needs attention</h2>'+ (issues.slice(0,6).map(({data:d,id})=>{
  const down=d.site==='Down / Issue'
  return btn('<span class="ico '+(down?'red':'amber')+'">'+icon(down?7:9)+'</span><div><b>'+esc(d.name)+'</b><p>'+esc(down?'Check website availability':d.site==='Under Review'?'Review website':'Check hosting or SSL')+'</p></div>','view:'+id+':1','todo')
- }).join('')||'<p>No outstanding website issues.</p>')+btn('All reminders &rarr;','go:5','link')
+ }).join('')||'<p>No outstanding website issues.</p>')+btn('View websites &rarr;','go:2','link')
 }
 function businessLogo(r){
  const name=r.data.name||''

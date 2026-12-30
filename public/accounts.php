@@ -132,7 +132,7 @@ function authorize(PDO $p,string $op,array $b):array{
         if(!$u||!$u['enabled']||(int)$u['version_no']!==$_SESSION['version'])reply($guest);
         $me=memberInfo($u);
     }
-    $_SESSION['last']=time();
+    if($op!=='leadAlerts')$_SESSION['last']=time();
     $admin=$me['role']==='owner';
     if(!$admin&&!in_array($op,$me['role']==='editor'?['list','save','gbpRead','pageSpeed']:['list','gbpRead'],true))fail('Your role does not allow this action.');
     if($op==='editUser'){

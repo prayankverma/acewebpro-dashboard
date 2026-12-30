@@ -1,21 +1,30 @@
 'use strict'
 const reportSections=['Business profile','Website details','Social media','Google Business Profile','Domains & hosting','Activity history']
 const reportFormats={xlsx:'Excel',csv:'CSV',pdf:'PDF'}
-let settingsTab='Data export',recentReports=[],reportOwner=''
+let settingsTab='Preferences',recentReports=[],reportOwner=''
 function clearReports(){
  recentReports=[]
- settingsTab='Data export'
+ settingsTab='Preferences'
  reportOwner=''
 }
 function renderSettings(){
  const owner=isOwner()
  const identity=account?.me.email||'preview'
  if(reportOwner!==identity){clearReports();reportOwner=identity}
- const tabs=['Data export','Preferences',...(owner?['Email & SMTP','Email Automation','Integrations']:[])]
- if(!tabs.includes(settingsTab))settingsTab=tabs[0]
- const content=()=>settingsTab===tabs[0]?reportControls():settingsTab===tabs[1]?workspacePrefs():
- settingsTab==='Email Automation'?replyPanel():settingsTab==='Email & SMTP'?smtpSettings()||'<p class="pad">Register the owner account in Users first.</p>':integrationSettings()
- $('#panel').innerHTML='<div class="settingsPage"><div class="setTabs">'+tabs.map(t=>'<button type="button" data-settings-tab="'+t+'" aria-pressed="'+(settingsTab===t)+'">'+t+'</button>').join('')+'</div>'+content()+'</div>'
+ const sections=new Map([
+  ['Preferences',[workspacePrefs,'Table size, expiry notices, date, time zone and appearance']],
+  ['Data Management',[dataManagement,owner?'Export and import business records and manage backups':account?.me.role==='viewer'?'Export business records':'Export and import business records']]
+ ])
+ if(owner){
+  sections.set('Email & SMTP',[()=>smtpSettings()||'<p class="pad">Register the owner account in Users first.</p>','Configure the outgoing email account'])
+  sections.set('Email Automation',[replyPanel,'Manage thank-you emails and review recent sends'])
+  sections.set('Integrations',[integrationSettings,'Manage connected services and websites'])
+ }
+ const tabs=[...sections.keys()]
+ if(!sections.has(settingsTab))settingsTab=tabs[0]
+ const [content,description]=sections.get(settingsTab)
+ $('#subtitle').textContent=description
+ $('#panel').innerHTML='<div class="settingsPage"><div class="setTabs" role="group" aria-label="Settings sections">'+tabs.map(t=>'<button type="button" data-settings-tab="'+t+'" aria-pressed="'+(settingsTab===t)+'">'+t+'</button>').join('')+'</div>'+content()+'</div>'
  const panel=$('.settingsPage')
  panel.onclick=e=>{
   const setup=e.target.closest('[data-metform-setup]')
@@ -41,7 +50,7 @@ function renderSettings(){
  }
  if(settingsTab==='Email Automation')bindReplyPanel()
  if($('#setBackups'))businessSnapshots()
- if(settingsTab==='Data export'){
+ if(settingsTab==='Data Management'){
   panel.onchange=refreshReport
   refreshReport()
  }
@@ -149,7 +158,10 @@ function workspacePrefs(){
  select('size','Default rows per page',numbers([5,10,20,50,100]))+select('days','Expiry notice (days)',numbers([7,14,30,60,90]))+
  select('dateFormat','Date format',[['','29 Dec 2026'],['short','29/12/2026'],['us','12/29/2026']])+
  select('zone','Time zone',[['','Device time zone'],['UTC','UTC'],...zones.map(z=>[z,z])])+
- select('theme','Appearance',[['','Light'],['dark','Dark']])+'</div></section>'+
+ select('theme','Appearance',[['','Light'],['dark','Dark']])+'</div></section>'
+}
+function dataManagement(){
+ return reportControls()+
  (account?.me.role==='viewer'?'':'<section class="setCard"><h2>Import businesses</h2><p>Use the complete Excel template for imports. Leave ID and revision blank for new businesses. Existing rows update matching records. Custom reports cannot be imported.</p><div class="setButtons"><button data-report="template">Download Excel template</button>'+btn('Import Excel','import','blue')+'</div></section>')+
  (isOwner()?'<section class="setCard"><h2>Business backups</h2><p>Keep up to four snapshots of business records and logos in this database. Weekly backups run on the next owner visit when due. Accounts, leads and activity logs are excluded.</p><div id="setBackups">Loading backups…</div></section>':'')
 }

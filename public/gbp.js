@@ -284,20 +284,77 @@ function openAudit(r){
    '<span class="auSelect '+state+'">'+fieldStates[state]+'</span>'+
    (value?'<button type="button" data-copy-detail="'+k+'" title="Copy '+title+'" aria-label="Copy '+title+'">'+copyIcon+'</button>':'')+'</section>'
  }
- const checklist=fields.map(renderField).join('')
+ const groups=[
+  ['Contact',['gPhone','additional','whatsapp','gEmail','gWeb','booking']],
+  ['Business information',['gName','category','secondary','gDescription','services','photos']],
+  ['Location',['gAddress','city','state','postal','country','areas']],
+  ['Hours',['hours','holidayHours']]
+ ]
+ const filters={all:'All',missing:'Missing',update:'Pending',submitted:'Submitted',correct:'Live',unchecked:'Unchecked',na:'N/A'}
+ const pencil='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>'
+ const byKey=new Map(fields.map(f=>[f[0],f]))
+ const checklist='<div class="auSticky"><div class="auFilters">'+Object.entries(filters).map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
+  '<div class="auLine auHead"><span>Field</span><span>Current data</span><span>Updated data</span><span>Status</span><span>Action</span></div></div>'+
+  groups.map(([title,keys],i)=>'<div data-group="'+i+'"><h4>'+title+'</h4>'+keys.map(k=>{
+   const field=byKey.get(k)
+   return '<div data-item="'+k+'"><div class="auLine" data-line="'+k+'"></div>'+
+    '<div hidden data-editor="'+k+'">'+renderField(field)+'<div class="auDone"><button type="button" data-undo>Cancel edit</button><button type="button" data-done>Done</button></div></div></div>'
+  }).join('')+'</div>').join('')+'<p data-empty hidden>No fields match this status.</p>'
+ let filter='all',editing='',before,dirty=false
+ const initialReview=JSON.stringify(review)
+ const lineCache=new Map()
+ function edit(k){
+  editing=k
+  error.textContent=''
+  if(k)before=[d[k],d['proposed_'+k],review[k]]
+  refresh()
+  if(k){
+   find('[data-editor="'+k+'"]').scrollIntoView({block:'nearest'})
+   control(d[k]?'proposed_'+k:k).focus()
+  }
+ }
+ function drawChecklist(){
+  let count=0
+  all('[data-filter]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.filter===filter)))
+  groups.forEach(([,keys],i)=>{
+   let visible=false
+   for(const k of keys){
+    const field=byKey.get(k),title=field[1],state=auditStatus(d,review,field)
+    const open=k===editing,show=open||filter==='all'||filter===state
+    find('[data-item="'+k+'"]').hidden=!show
+    find('[data-editor="'+k+'"]').hidden=!open
+    if(!show)continue
+    visible=true;count++
+    const next=auditTarget(d,k),add=!next&&!d[k],action=(viewer?'View':add?'Add':'Edit')+' '+title
+    const line=find('[data-line="'+k+'"]')
+    const markup='<b>'+title+'</b><span class="auCell" data-label="Current">'+esc(d[k]||'')+(d[k]?'':'&mdash;')+'</span>'+
+     '<span class="auCell" data-label="Updated">'+(next?'<span>'+esc(next)+'</span><button type="button" data-copy-row="'+k+'" aria-label="Copy updated '+title+'" title="Copy updated value">'+copyIcon+'</button>':'&mdash;')+'</span>'+
+     '<span class="auSelect '+state+'">'+fieldStates[state]+'</span><button type="button" data-edit="'+k+'" aria-expanded="'+open+'" aria-label="'+action+'" title="'+action+'">'+(open?'&minus;':viewer?'&#8250;':add?'+':pencil)+'</button>'
+    if(lineCache.get(k)!==markup){line.innerHTML=markup;lineCache.set(k,markup)}
+   }
+   find('[data-group="'+i+'"]').hidden=!visible
+  })
+  find('[data-empty]').hidden=count>0
+ }
+ function discard(){return !busy&&(!dirty||confirm('Discard unsaved profile changes?'))}
+ function warn(e){if(dirty){e.preventDefault();e.returnValue=''}}
+
  dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
  '<div class="auIntro"><div class="auCompany">'+auditBadge(d)+'<div><h3>'+esc(d.name)+'</h3><a target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a></div></div>'+
  '<div class="auStatuses"><label>Business Profile Status<select data-profile-status>'+auditStatusOptions(d)+'</select></label></div>'+
  '<div class="auRow">Profile completion <b id="auPercent"></b></div><progress max="100" aria-label="Profile completion"></progress></div>'+
  '<div class="auTabs">'+['Contact details','Checklist','History'].map((title,i)=>'<button type="button" data-tabindex="'+i+'">'+title+'</button>').join('')+'</div>'+
- '<div class="auScroll"><div data-pane class="auReadout"></div><div data-pane>'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
- '<div class="auFoot"><div>Last checked: '+esc(d.checkedDate||'Never')+esc(d.gCheckedBy?' by '+d.gCheckedBy:'')+'</div>'+
+ '<div class="auScroll"><div data-pane class="auReadout"></div><div data-pane class="auChecklist">'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
+ '<div class="auFoot"><div><strong data-dirty hidden>Unsaved changes &middot; </strong>Last checked: '+esc(d.checkedDate||'Never')+esc(d.gCheckedBy?' by '+d.gCheckedBy:'')+'</div>'+
  '<div role="alert"></div><div class="auRow"><button type="button" data-close>'+(viewer?'Close':'Cancel')+'</button>'+
  (viewer?'':'<button type="button" data-save class="blue">Save changes</button>')+'</div></div>'
  document.body.append(dlg)
  const find=s=>dlg.querySelector(s),all=s=>dlg.querySelectorAll(s),error=find('[role=alert]')
  const control=k=>find('[data-value="'+k+'"]')
+ window.addEventListener('beforeunload',warn)
+ dlg.oncancel=e=>{if(!discard())e.preventDefault()}
  const showTab=n=>{
+  dlg.classList.toggle('auWide',n===1)
   all('[data-pane]').forEach((el,i)=>el.hidden=i!==n)
   all('[data-tabindex]').forEach((el,i)=>el.setAttribute('aria-pressed',String(n===i)))
   find('.auScroll').scrollTop=0
@@ -306,6 +363,9 @@ function openAudit(r){
   review[k]={state,since:state===review[k]?.state?review[k].since:today()}
  }
  function refresh(){
+  dirty=!viewer&&(initialReview!==JSON.stringify(review)||d.profile!==r.data.profile||fields.some(([k])=>d[k]!==r.data[k]||d['proposed_'+k]!==r.data['proposed_'+k]))
+  find('[data-dirty]').hidden=!dirty
+  drawChecklist()
   const color='au-'+auditCombinedColor(d)
   find('[data-profile-status]').className=color
   if(!viewer)find('[data-save]').className='auAction '+color
@@ -363,7 +423,19 @@ function openAudit(r){
   const button=e.target.closest('button')
   if(!button)return
   const data=button.dataset
-  if('close' in data){dlg.close();return}
+  if('close' in data){if(discard())dlg.close();return}
+  if(data.filter){filter=data.filter;edit('');find('.auScroll').scrollTop=0;return}
+  if(data.copyRow)return copy(auditTarget(d,data.copyRow))
+  if(data.edit){edit(editing===data.edit?'':data.edit);return}
+  if('done' in data||'undo' in data){
+   const k=editing
+   if('undo' in data&&k&&!viewer){
+    const target='proposed_'+k
+    ;[d[k],d[target],review[k]]=before
+    control(k).value=d[k]||'';control(target).value=d[target]||''
+   }
+   edit('');return
+  }
   if('tabindex' in data){showTab(+data.tabindex);return}
   if(data.copyDetail)return copy(detailValue(data.copyDetail))
   if(data.copy){const value=auditTarget(d,data.copy,fields.find(x=>x[0]===data.copy)[2]);return value?copy(value):notify('No details to copy')}
@@ -373,14 +445,15 @@ function openAudit(r){
    const [k,previous]=r.log[Number(data.reuse)]
    const target=control('proposed_'+k)
    if(target.value&&target.value!==previous&&!confirm('Replace the pending update with the previous value?'))return
+   filter='all';showTab(1);edit(k)
    d['proposed_'+k]=target.value=previous
-   setState(k,'update');showTab(1)
+   setState(k,'update')
    refresh();target.focus();return
   }
   if(!('save' in data))return
   for(const key of ['booking','gWeb','proposed_gWeb','proposed_booking']){
    if(d[key]&&d[key]!==r.data[key]&&(!url(d[key])||/^(?!https?:)[a-z]+:/i.test(d[key]))){
-    showTab(1);error.textContent='Enter a valid URL for '+(key.endsWith('booking')?'appointments':'the website')+'.';control(key).focus();return
+    filter='all';showTab(1);edit(key.replace(/^proposed_/,''));error.textContent='Enter a valid URL for '+(key.endsWith('booking')?'appointments':'the website')+'.';control(key).focus();return
    }
   }
   const a=auditSummary(d,review)
@@ -388,13 +461,13 @@ function openAudit(r){
   d.gAudit=JSON.stringify(review)
   d.checkedDate=today();d.gCheckedBy=account?.me.name||account?.me.email||'Preview'
   d.gReviewStamp=String(Date.now())
-  busy=true;button.disabled=true
+  busy=true;button.disabled=true;dlg.inert=true
   try{
-   if(await api('save',[record])){dlg.close();render();notify('Review saved in AceWebPro')}
-   else dlg.close()
+   if(await api('save',[structuredClone(record)])){dirty=false;dlg.close();render();notify('Review saved in AceWebPro')}
+   else error.textContent='Changes could not be saved.'
   }catch(err){error.textContent=err.message}
-  finally{busy=false;button.disabled=false}
+  finally{busy=false;button.disabled=false;dlg.inert=false}
  }
- dlg.onclose=()=>{if(dlg.contains(toast))document.body.append(toast);dlg.remove()}
+ dlg.onclose=()=>{window.removeEventListener('beforeunload',warn);if(dlg.contains(toast))document.body.append(toast);dlg.remove()}
  showTab(0);refresh();dlg.showModal()
 }

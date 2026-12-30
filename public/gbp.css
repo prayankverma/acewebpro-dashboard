@@ -120,3 +120,30 @@
  #profileAudit .auDetail{gap:4px;grid-template-columns:minmax(0,1fr) auto 36px}
  #profileAudit .auDetail button{width:36px;height:36px}
 }
+#profileAudit.auWide{width:min(880px,100vw)}
+.auSticky{position:sticky;top:0;background:white;z-index:2}
+.auFilters,.auDone{display:flex;align-items:center;gap:5px;padding:9px 0;overflow-x:auto}
+#profileAudit .auFilters button,#profileAudit .auDone button{white-space:nowrap;min-height:30px;padding:4px 10px;font-size:12px;background:white;color:#102743;border:1px solid #dae2ee;border-radius:6px}
+#profileAudit .auFilters [aria-pressed=true],#profileAudit .auDone [data-done]{background:#164ec7;color:white;border-color:#164ec7}
+.auLine{display:grid;grid-template-columns:1fr 1.45fr 1.55fr 112px 48px;align-items:center;gap:10px;padding:5px 10px;font-size:13px;color:black;border-bottom:1px solid #e0e7f0;overflow-wrap:anywhere}
+.auLine>*{min-width:0}
+.auHead{background:#061a37;color:white;font-weight:600;padding-block:10px}
+.auChecklist h4{margin:0;background:#f2f6fb;color:#163457;padding:6px 10px;font-size:12px}
+.auCell{display:flex;align-items:center;gap:4px;white-space:pre-wrap}
+.auCell>span{min-width:0}
+#profileAudit .auLine button{background:transparent;border:0;box-shadow:none;padding:0;display:grid;place-items:center;width:32px;height:32px;min-height:0;font-size:19px;flex:none;color:#254570;justify-self:center}
+#profileAudit .auLine button:hover,#profileAudit .auLine button[aria-expanded=true]{color:#1253c7}
+#profileAudit .auLine .auSelect{justify-self:start;font-size:12px;border-radius:6px;padding:4px 7px}
+.auChecklist [data-editor]{background:#f6f9ff;padding:0 12px;border-left:3px solid #1958dc;scroll-margin-top:96px}
+.auChecklist .auField{border:0;padding-bottom:0}
+.auDone{justify-content:flex-end}
+#profileAudit [data-dirty]{color:#994400}
+@media(max-width:680px){
+ .auLine{grid-template-columns:minmax(0,1fr) auto 32px;gap:3px 7px;padding:6px 3px}
+ .auHead{display:none}
+ .auCell{grid-column:1/-1;display:grid;grid-template-columns:62px minmax(0,1fr) auto}
+ .auCell:before{content:attr(data-label);font-size:12px;color:#475569}
+ .auLine .auSelect{grid-area:1/2}
+ .auLine [data-edit]{grid-area:1/3}
+ .auChecklist [data-editor]{scroll-margin-top:52px}
+}

@@ -27,7 +27,7 @@ function gridValues({r,text,entry,name,state,registered,end}){
  case 7:values=[name,state,registered,end,end];break
 
  case 11:values=[d.url||d.website,scResult(r),d.gsc,d.scMap,d.scDate,d.scClicks,d.scViews,searchCtr(d),d.scPosition===''?null:Number(d.scPosition)||null];break
- case 9:values=[domainLabel(entry[0]),entry[1],entry[2],entry[3],activityAuthor(entry[4],entry[3])];break
+ case 9:values=[domainLabel(entry[0]),auditActivity(entry[0],entry[1]),auditActivity(entry[0],entry[2]),entry[3],activityAuthor(entry[4],entry[3])];break
  }
  return [d.name,...values]
 }

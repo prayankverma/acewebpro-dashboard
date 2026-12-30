@@ -86,31 +86,225 @@ document.addEventListener('input',e=>{
  draft.data['proposed_'+field]=e.target.value
  drawer.querySelector('[data-result="'+field+'"]').textContent=gbpChange(draft.data,gbpInfo(draft),pair)
 })
-function gbpValues(r){
- const {profile,record,status,values}=gbpInfo(r)
- if(!gbpConfig.configured)return [r.data.gPhone,r.data.gWeb,r.data.gAddress||r.data.city,r.data.gmb,r.data.rating,r.data.reviews,'Saved record']
- const changes=gbpPairs.map(pair=>[pair[2],gbpChange(r.data,gbpInfo(r),pair)])
- const mismatch=changes.filter(x=>x[1]==='Mismatch').map(x=>x[0])
- const change=record?.pending?'Pending edits':mismatch.length?'Check '+mismatch.join(', '):changes.some(x=>x[1]==='Matches')?'Matches available fields':'—'
- return [values.gPhone,values.gWeb,values.gAddress,status,record?.reviews?.averageRating,record?.reviews?record.reviews.totalReviewCount??0:null,profile?change:'—']
+// Manual reviews are independent of the optional Google integration.
+const auditContacts=[
+ ['gPhone','Phone','phone'],['gWeb','Website','website'],['gAddress','Address','address'],['hours','Business hours','']
+]
+const auditList=[
+ ['gName','Business name'],['maps','Google Maps URL'],['category','Primary category'],['secondary','Additional categories'],
+ ['gDescription','Business description'],['gmb','Verification status'],['additional','Additional phone'],['whatsapp','WhatsApp'],
+ ['booking','Appointment URL'],['areas','Service areas'],['holidayHours','Holiday hours'],
+ ['logo','Business logo'],['cover','Cover photo'],['photos','Business photos'],['services','Services'],['social','Social links']
+]
+const auditStates={correct:'Correct',missing:'Missing',update:'Update required',submitted:'Submitted',unchecked:'Unchecked',na:'Not applicable'}
+const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
+function auditParse(raw){
+ try{return JSON.parse(raw||'{}')||{}}catch{return {}}
 }
+function auditTarget(d,key,base){
+ return d['proposed_'+key]||d[base]||(base==='website'?d.url:'')||''
+}
+function auditStatus(d,review,[k,label,base]){
+ const saved=review[k]?.state
+ if(saved==='na'||saved==='submitted')return saved
+ const value=String(d[k]||'').trim()
+ if(base!==undefined){
+  const target=auditTarget(d,k,base)
+  if(!value)return 'missing'
+  if(target&&normal(base,value)!==normal(base,target))return 'update'
+  if(saved==='missing')return 'unchecked'
+ }else if(!value&&auditList.slice(0,11).some(x=>x[0]===k))return saved==='update'?'update':'missing'
+ return Object.hasOwn(auditStates,saved)?saved:'unchecked'
+}
+function auditSummary(d,review=auditParse(d.gAudit)){
+ const states=[...auditContacts,...auditList].map(f=>auditStatus(d,review,f))
+ const active=states.filter(v=>v!=='na')
+ const pct=active.length?Math.round(100*active.filter(v=>v==='correct').length/active.length):0
+ const elapsed=v=>(Date.parse(today())-Date.parse(v))/86400000
+ const due=!d.checkedDate||elapsed(d.checkedDate)>=30
+ const late=Object.values(review).some(v=>v?.state==='submitted'&&elapsed(v.since)>=7)
+ return {states,pct,due,late}
+}
+function auditMatch(a,filter){
+ if(filter==='all')return true
+ if(filter==='correct')return a.pct===100
+ if(filter==='due'||filter==='late')return a[filter]
+ return a.states.includes(filter)
+}
+function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct]}
+function auditBadge(d){
+ const name=d.name||'Business'
+ const logo=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()
+ return '<span class="auMark auTone'+(name.charCodeAt(0)%5)+'">'+esc(logo||name.slice(0,2))+'</span>'
+}
+function auditMeter(pct){return '<div class="auMeter"><b>'+pct+'%</b><progress max="100" value="'+pct+'"></progress></div>'}
+function auditDot(state){return '<i class="auDot '+state+'" role="img" aria-label="'+auditStates[state]+'"></i>'}
 function renderGBP(){
- const owner=isOwner()&&!preview,connected=gbpConfig.configured
- const toolbar='<div class="scTitle"><h2>Business Profile coverage</h2><div>'+(owner&&connected&&gbpConfig.enabled?(gbpBusy?' Checking…':btn('Sync now','gbpSync')):'')+'</div></div>'
- const note=!gbpConfig.enabled?'Automatic tracking is off. Showing manually saved business details.':connected?(gbpReport.checked?'Last check · '+date(gbpReport.checked*1000):'Waiting for Google data'):'Showing saved details. Google Business Profile is not connected.'
- const items=rows.map(r=>({r,v:gbpValues(r)})).filter(({r,v})=>[r.data.name,r.data.website,...v].join(' ').toLowerCase().includes(query))
- const groups={all:()=>true,verified:x=>x.v[3]==='Verified',missing:x=>x.v[3]==='Not verified'||x.v[3]==='Not Verified',unknown:x=>!groups.verified(x)&&!groups.missing(x),changes:x=>/^(Pending|Check)/.test(x.v[6])}
- const cards=[['all','Businesses'],['verified','Verified'],['missing','Not verified'],['unknown','Needs review'],['changes','Edits or mismatches']].map(([key,title])=>btn('<span><b>'+items.filter(groups[key]).length+'</b>'+title+'</span>','gbpFilter:'+key,'scCount '+key+(gbpFilter===key?' chosen':''))).join('')
- const list=items.filter(groups[gbpFilter])
- activeGrid=gridLayout(['Phone','Website','Address','Verification','Rating','Reviews','Changes'],list)
+ const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v})=>[r.data.name,r.data.website,r.data.city,...v].join(' ').toLowerCase().includes(query))
+ const cards=Object.keys(auditFilters).slice(0,5).map(k=>btn(auditFilters[k]+'<b>'+items.filter(x=>auditMatch(x.a,k)).length+'</b>','gbpFilter:'+k,'auCard '+k+(gbpFilter===k?' chosen':''))).join('')
+ const list=items.filter(x=>auditMatch(x.a,gbpFilter))
+ activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete'],list)
  const choice=tableSize(),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size))
- num=Math.min(max,num)
- const body=list.slice((num-1)*size,num*size).map(({r,v})=>[
-  '<span title="'+esc(r.data.name)+'" aria-label="'+esc(r.data.name)+'">'+businessLogo(r)+'</span>',
-  esc(v[0]||'—'),link(v[1]),'<div class="gbpAddress">'+esc(v[2]||'—')+'</div>',esc(v[3]||'—'),esc(v[4]||'—'),esc(v[5]??'—'),esc(v[6]),btn('View','view:'+r.id+':3','link')])
- $('#panel').innerHTML='<div class="scDash gbpDash">'+toolbar+'<p>'+esc(note)+'</p>'+
- (gbpReport.partial?'<p>Some accounts could not be read. Check Business Information API access.</p>':'')+
- (gbpError?'<p role="alert">'+esc(gbpError)+'</p>':'')+'<div class="gbpCounts">'+cards+'</div></div>'+
- '<div class="tools"><h2>Business profiles ('+list.length+')</h2>'+btn('Reorder','gridOrder')+btn('Export saved records','export')+'</div>'+
- (body.length?gridTable(activeGrid,body):'<div class="empty">No matching businesses</div>')+tablePager(list.length,size,max,choice,'main',num,'businesses')
+ num=Math.min(num,max)
+ const body=list.slice((num-1)*size,num*size).map(({r,a,v})=>[
+  '<div class="auCompany">'+auditBadge(r.data)+'<div><b>'+esc(r.data.name)+'</b>'+(a.late?'<small>Follow-up due</small>':a.due?'<small>Review due</small>':'')+'</div></div>',
+  ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(auditStates[a.states[i]]+' - '+value)+'">'+auditDot(a.states[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
+  auditMeter(a.pct),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'link')])
+ $('#panel').innerHTML='<div class="auCards">'+cards+'</div><section class="auTable">'+
+ '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
+ Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+btn('Export Excel','export','blue')+'</div>'+
+ (body.length?gridTable(activeGrid,body):'<div class="empty">No matching profiles</div>')+
+ '<div class="auLegend">'+Object.entries(auditStates).map(([k,title])=>'<span>'+auditDot(k)+title+'</span>').join('')+'</div>'+
+ tablePager(list.length,size,max,choice,'main',num,'businesses')+'</section>'
+ $('.auTools select').onchange=e=>{gbpFilter=e.target.value;num=1;render()}
+ $('.auTools input').oninput=e=>{
+  const {value,selectionStart}=e.target
+  $('#search').value=value;query=value.trim().toLowerCase();num=1;renderGBP()
+  const input=$('.auTools input');input.focus();input.setSelectionRange(selectionStart,selectionStart)
+ }
+}
+function auditExport(list){
+ return [['Company',...auditContacts.flatMap(([,title])=>[title,'Correct '+title,title+' status']),...auditList.map(x=>x[1]+' check'),'Completion','Last checked','Checked by','Maps URL'],
+ ...list.map(({r,a})=>[r.data.name,...auditContacts.flatMap(([k,,base],i)=>[r.data[k]||'',auditTarget(r.data,k,base),auditStates[a.states[i]]]),
+ ...a.states.slice(4).map(s=>auditStates[s]),a.pct+'%',r.data.checkedDate||'',r.data.gCheckedBy||'',r.data.maps||''])]
+}
+function auditActivity(key,value){
+ if(!value)return ''
+ if(key==='gReviewStamp')return Number.isFinite(+value)?date(+value):''
+ if(key!=='gAudit')return value
+ const states=auditParse(value)
+ return [...auditContacts,...auditList].filter(([k])=>states[k]?.state).map(([k,title])=>title+' - '+auditStates[states[k].state]).join(', ')
+}
+function auditHistory(r){
+ const fields=[...auditContacts,...auditList]
+ const entries=[]
+ for(const [key,old,value,time,actor] of r.log){
+  const stamp='<small>'+esc(date(time))+' · '+esc(activityAuthor(actor,time))+'</small>'
+  function add(title,before,after){
+   entries.push('<div class="auEvent"><b>'+esc(title)+'</b><div>'+esc(before||'—')+' → '+esc(after||'—')+'</div>'+stamp+'</div>')
+  }
+  if(key==='gAudit'){
+   const a=auditParse(old),b=auditParse(value)
+   for(const [k,label] of fields)if((a[k]?.state||'unchecked')!==(b[k]?.state||'unchecked'))add(label+' status',auditStates[a[k]?.state]||'Unchecked',auditStates[b[k]?.state])
+  }else{
+   const field=fields.find(([k])=>key===k||key==='proposed_'+k)
+   if(field)add((key.startsWith('proposed_')?'Correct ':'')+field[1],old,value)
+   if(key==='gReviewStamp')entries.push('<div class="auEvent"><b>Profile checked</b>'+stamp+'</div>')
+  }
+ }
+ return entries.join('')||'<p>No saved changes yet.</p>'
+}
+function openAudit(r){
+ if(!r||$('#profileAudit'))return
+ const record=structuredClone(r),d=record.data,review=auditParse(d.gAudit)
+ const viewer=account?.me.role==='viewer'
+ const dlg=document.createElement('dialog')
+ dlg.id='profileAudit'
+ dlg.setAttribute('aria-labelledby','auTitle')
+ const fields=[...auditContacts,...auditList]
+ const stateSelect=([k,title])=>'<select aria-label="'+title+' status" data-state="'+k+'">'+Object.entries(auditStates).map(([s,label])=>'<option value="'+s+'">'+label+'</option>').join('')+'</select>'
+ const input=(key,value,title)=>'<label>'+title+'<input data-value="'+key+'" maxlength="1200" value="'+esc(value)+'"></label>'
+ const cards=auditContacts.map((field,i)=>{
+  const [k,title,base]=field,target=auditTarget(d,k,base)
+  return '<section class="auField"><div class="auRow"><b>'+title+'</b>'+stateSelect(field)+'</div><div class="auPair">'+input(k,d[k],'Current on Google')+
+   '<div class="auTarget">'+input('proposed_'+k,target,'Correct details')+'<button type="button" data-copy="'+k+'" aria-label="Copy correct '+title+'">'+
+   '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg></button></div></div>'+
+   '<button class="link" type="button" data-confirm="'+k+'" hidden>Confirm live &amp; use correct details</button></section>'
+ }).join('')
+ const checklist=auditList.map((field,i)=>{
+  const [k,title]=field
+  const control=k==='gmb'?'<select aria-label="Verification value" data-value="gmb">'+choices(options.gmb,d.gmb,'Choose verification')+'</select>':
+   i<11?'<input aria-label="'+title+'" data-value="'+k+'" value="'+esc(d[k])+'" maxlength="1200">':''
+  return '<section class="auField"><div class="auRow"><b>'+title+'</b>'+stateSelect(field)+'</div>'+control+'</section>'
+ }).join('')
+ dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
+ '<div class="auIntro"><div class="auCompany">'+auditBadge(d)+'<div><h3>'+esc(d.name)+'</h3><a target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a></div></div>'+
+ '<div class="auRow">Profile completion <b id="auPercent"></b></div><progress max="100" aria-label="Profile completion"></progress></div>'+
+ '<div class="auTabs">'+['Contact details','Checklist','History'].map((title,i)=>'<button type="button" data-tabindex="'+i+'">'+title+'</button>').join('')+'</div>'+
+ '<div class="auScroll"><div data-pane>'+cards+'</div><div data-pane>'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
+ '<div class="auFoot"><div>Last checked: '+esc(d.checkedDate||'Never')+esc(d.gCheckedBy?' by '+d.gCheckedBy:'')+'</div>'+
+ '<div role="alert"></div><div class="auRow"><button type="button" data-close>'+(viewer?'Close':'Cancel')+'</button>'+
+ (viewer?'':'<button type="button" data-save class="blue">Save changes</button>')+'</div></div>'
+ document.body.append(dlg)
+ const find=s=>dlg.querySelector(s),all=s=>dlg.querySelectorAll(s),error=find('[role=alert]')
+ const control=k=>find('[data-value="'+k+'"]')
+ const showTab=n=>{
+  all('[data-pane]').forEach((el,i)=>el.hidden=i!==n)
+  all('[data-tabindex]').forEach((el,i)=>el.setAttribute('aria-pressed',String(n===i)))
+  find('.auScroll').scrollTop=0
+ }
+ function setState(k,state){
+  review[k]={state,since:state===review[k]?.state?review[k].since:today()}
+ }
+ function refresh(){
+  const a=auditSummary(d,review)
+  find('progress').value=a.pct
+  find('#auPercent').textContent=a.pct+'%'
+  find('a').href=(d.maps&&url(d.maps))||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([d.gName||d.name,d.gAddress||d.address,d.city].filter(Boolean).join(' '))
+  fields.forEach(([k,,base],i)=>{
+   const select=find('[data-state="'+k+'"]')
+   select.value=a.states[i];select.className='auSelect '+a.states[i]
+   if(i<4)find('[data-confirm="'+k+'"]').hidden=viewer||!auditTarget(d,k,base)||['correct','na'].includes(a.states[i])
+  })
+ }
+ if(viewer)all('input,select').forEach(el=>el.disabled=true)
+ dlg.oninput=e=>{
+  const key=e.target.dataset.value
+  if(!key||viewer)return
+  error.textContent=''
+  d[key]=e.target.value.trim()
+  const k=key.replace(/^proposed_/,'')
+  if(key!==k&&!d[key])e.target.placeholder=auditTarget(d,k,auditContacts.find(x=>x[0]===k)?.[2])||''
+  const field=fields.find(x=>x[0]===k)
+  if(!field)return
+  setState(k,'unchecked')
+  if(field[2]!==undefined&&d[k]&&auditTarget(d,k,field[2])&&normal(field[2],d[k])===normal(field[2],auditTarget(d,k,field[2])))setState(k,'correct')
+  refresh()
+ }
+ dlg.onchange=e=>{
+  const k=e.target.dataset.state
+  if(!k||viewer)return
+  const state=e.target.value,field=fields.find(x=>x[0]===k)
+  error.textContent=''
+  if(state==='submitted'&&field[2]!==undefined&&!auditTarget(d,k,field[2]))error.textContent='Enter the correct details before marking them submitted.'
+  else if(state==='correct'&&field[2]!==undefined&&auditTarget(d,k,field[2])&&normal(field[2],d[k])!==normal(field[2],auditTarget(d,k,field[2])))error.textContent='Confirm the correct details are live on Google first.'
+  else if(state==='missing'&&control(k)?.value.trim())error.textContent='Clear the current value before marking it missing.'
+  else if(state==='correct'&&control(k)&&!d[k])error.textContent='Enter the current value first.'
+  else setState(k,state)
+  refresh()
+ }
+ dlg.onclick=async e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  const data=button.dataset
+  if('close' in data){dlg.close();return}
+  if('tabindex' in data){showTab(+data.tabindex);return}
+  if(data.copy){const value=auditTarget(d,data.copy,auditContacts.find(x=>x[0]===data.copy)[2]);return value?copy(value):notify('No details to copy')}
+  if(viewer||busy)return
+  if(data.confirm){
+   const k=data.confirm,value=auditTarget(d,k,auditContacts.find(x=>x[0]===k)[2])
+   if(!value||!confirm('Have you confirmed this value is live on Google?\n'+value))return
+   d[k]=control(k).value=value
+   setState(k,'correct');error.textContent='';refresh();return
+  }
+  if(!('save' in data))return
+  for(const key of ['maps','booking','gWeb','proposed_gWeb']){
+   if(d[key]&&d[key]!==r.data[key]&&(!url(d[key])||/^(?!https?:)[a-z]+:/i.test(d[key]))){
+    showTab(key==='maps'||key==='booking'?1:0);error.textContent='Enter a valid URL for '+(key==='maps'?'Google Maps':key==='booking'?'appointments':'the website')+'.';control(key).focus();return
+   }
+  }
+  const a=auditSummary(d,review)
+  fields.forEach(([k],i)=>setState(k,a.states[i]))
+  d.gAudit=JSON.stringify(review)
+  d.checkedDate=today();d.gCheckedBy=account?.me.name||account?.me.email||'Preview'
+  d.gReviewStamp=String(Date.now())
+  busy=true;button.disabled=true
+  try{
+   if(await api('save',[record])){dlg.close();render();notify('Review saved in AceWebPro')}
+   else dlg.close()
+  }catch(err){error.textContent=err.message}
+  finally{busy=false;button.disabled=false}
+ }
+ dlg.onclose=()=>{if(dlg.contains(toast))document.body.append(toast);dlg.remove()}
+ showTab(0);refresh();dlg.showModal()
 }

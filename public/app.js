@@ -57,7 +57,7 @@ async function api(op='list',items=[],password=''){
  if(preview){
   for(let r of items){let old=rows.find(x=>x.id===r.id);if(old&&r.rev!==old.rev)throw Error('Stale record');
    if(op==='delete'){rows=rows.filter(x=>x.id!==r.id);continue}
-   let t=Date.now(),log=old?[...Object.keys(labels).filter(k=>old.data[k]!==r.data[k]).map(k=>[k,old.data[k],r.data[k],t]),...old.log]:[];
+   let t=Date.now(),log=old?[...Object.keys(r.data).filter(k=>old.data[k]!==r.data[k]).map(k=>[k,old.data[k],r.data[k],t]),...old.log]:[];
    rows=[{...r,time:t,rev:r.rev+1,log},...rows.filter(x=>x.id!==r.id)]
   }return true
  }
@@ -68,7 +68,7 @@ async function api(op='list',items=[],password=''){
 }
 function applyDashboard(out,op='list'){
  if(op==='logout'){location.reload();return false}
- if(out.login){clearReports();speedState={};resetGBP();gaStatus={};$('#socialEditor')?.close();scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
+ if(out.login){clearReports();speedState={};resetGBP();$('#profileAudit')?.close();gaStatus={};$('#socialEditor')?.close();scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
  speedState=out.speed||{};gbpConfig=out.gbp||{};gaStatus=out.analytics||{};scStatus=out.searchConsole||{};account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));applyGAStatus();login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list"){setTimeout(checkDaily,100);if(isOwner())businessSnapshots('due')}return true
 }
 async function save(items,op='save'){
@@ -87,7 +87,7 @@ function table(headers,body){
  return '<div class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>'+
  tablePager(body.length,size,Math.max(1,Math.ceil(body.length/size)),choice,unit,1,unit)
 }
-function historyCells([k,a,b,t,actor]){return [esc(domainLabel(k)),esc(a||'-'),esc(b||'-'),date(t),!actor&&isConfirmedHistory(t)?'<span title="Historical attribution confirmed by the owner">'+esc(activityAuthor(actor,t))+'</span>':esc(activityAuthor(actor,t))]}
+function historyCells([k,a,b,t,actor]){return [esc(domainLabel(k)),esc(auditActivity(k,a)||'-'),esc(auditActivity(k,b)||'-'),date(t),!actor&&isConfirmedHistory(t)?'<span title="Historical attribution confirmed by the owner">'+esc(activityAuthor(actor,t))+'</span>':esc(activityAuthor(actor,t))]}
 let portfolio={domains:[]}, hostBusy=false, hostMessage=''
 function businessDomain(d){
  const raw=(d.manualDomain||d.url||d.website||'').trim()
@@ -137,7 +137,7 @@ async function hostOperation(op){
 function checkDaily(){
  if(!preview&&portfolio.configured&&portfolio.daily&&Date.now()-(portfolio.synced||0)>=86400000&&!login.open&&!drawer.open&&!document.hidden)hostOperation('due')
 }
-if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch();if(page===12&&!document.hidden)syncGA();if(page===4&&!document.hidden)syncGBP();if(page===13&&!document.hidden)runSpeed()},3600000)
+if(!preview)setInterval(()=>{checkDaily();if(page===11&&!document.hidden)syncSearch();if(page===12&&!document.hidden)syncGA();if(page===13&&!document.hidden)runSpeed()},3600000)
 
 const businessPageSize=8
 let businessSort='A to Z'
@@ -174,7 +174,7 @@ function render(){
  document.body.classList.toggle('portfolio',page===1)
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
- $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Compare business records with Google Business Profiles','Based on saved statuses and dates','Dashboard preferences and integrations','Renewals and certificates',null,'Saved field changes across current businesses','Manage team members and access.','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop','MetForm leads by business'][page];
+ $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Review saved details manually. Changes are not published to Google.','Based on saved statuses and dates','Dashboard preferences and integrations','Renewals and certificates',null,'Saved field changes across current businesses','Manage team members and access.','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop','MetForm leads by business'][page];
  $('nav').innerHTML=[0,1,2,13,11,12,3,4,7,...(isOwner()?[14]:[]),9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===(isOwner()?14:9)?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').hidden=!preview;$('#account').textContent=preview?'Preview mode':'';
  const role=account?.me.role||(preview?'owner':'guest')
@@ -182,7 +182,7 @@ function render(){
  renderProfileMenu()
  $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';startLeadAlerts();
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
- $('#search').hidden=page===14
+ $('#search').hidden=page===14||page===4
  if(page===4){renderGBP();return}
  if(page===14){renderLeads();return}
  if(page===13){renderSpeed();return}
@@ -287,7 +287,7 @@ function valid(d,keys){
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
-function go(i){page=Number(i)===5?0:Number(i);num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();if(i===4)syncGBP()}
+function go(i){page=Number(i)===5?0:Number(i);num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();}
 async function copy(v){try{await navigator.clipboard.writeText(v);notify('Copied')}catch{prompt('Copy details',v)}}
 document.onclick=async e=>{
  document.querySelectorAll('.portfolio #panel details[open]').forEach(el=>{if(!el.contains(e.target))el.open=false})
@@ -313,6 +313,7 @@ document.onclick=async e=>{
   break
  }
  case 'gbpSync':await syncGBP(true);break;
+ case 'audit':openAudit(r);break;
  case 'gbpFilter':gbpFilter=id;num=1;render();break;
  case 'gbpConnect':
   if(!confirm('Google requires Business Profile management permission. This tracker only reads profiles. Matched business details will be visible to workspace members. Continue?'))break
@@ -417,6 +418,7 @@ if(preview){document.body.classList.remove("locked");rows=window.samples.map(dat
     unavailable:'Could not reach the Google account listing service. Retry later.',
     cancelled:'Google authorization was cancelled.'
    })[gbpResult]||'The dashboard could not complete the Google callback. Check the server response.'
+   notify(gbpError)
    render()
   }
   return

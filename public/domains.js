@@ -13,6 +13,10 @@ function domainMeta(d,key){
  try{return JSON.parse(d['domainMeta_'+key]||'{}')||{}}catch{return {}}
 }
 function domainLabel(k){
+ if(k==='gAudit')return 'Profile checklist'
+ if(k==='gCheckedBy')return 'Profile reviewer'
+ if(k==='gReviewStamp')return 'Profile review'
+ if(k.startsWith('proposed_'))return 'Correct '+(labels[k.slice(9)]||k.slice(9))
  if(k.startsWith('domainMeta_'))return 'Domain details'
  if(domainKey(k))return 'Additional domain'
  return ({domainStatus:'Domain status',manualDomain:'Domain name',companyLogo:'Company logo'})[k]||labels[k]||k

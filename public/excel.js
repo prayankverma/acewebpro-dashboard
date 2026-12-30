@@ -4,9 +4,10 @@ function letters(i){return (i>=26?letters(Math.floor(i/26)-1):'')+String.fromCha
 function sectionWorkbook(grid){
  if(!grid||grid.section!==page||!grid.list.length)throw Error('No matching records to export.')
  const {list,headers,columns}=grid
- if(page===1||page===4){
+ if(page===4)return auditExport(list)
+ if(page===1){
   // Keep business profiles and saved GMB details separate.
-  return reportData(list.map(item=>item.r),[page===1?0:3]).data
+  return reportData(list.map(item=>item.r),[0]).data
  }
  if(page===3){
   const {order}=grid.social

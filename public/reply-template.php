@@ -62,12 +62,12 @@ function replyMarkup(array $brand,string $body):string {
     $color=replyAccent($brand['color']);
     $name=$e($brand['business']);
     $website=replyLink($d['url']??'')?:replyLink($d['website']??'');
-    $logo=$brand['logo']?'<img src="cid:business-logo" width="150" alt="'.$name.'" style="display:block;margin:auto;max-width:100%;height:auto">':$name;
+    $logo=$brand['logo']?'<img src="cid:business-logo" width="132" alt="'.$name.'" style="display:block;margin:0;max-width:100%;height:auto">':$name;
     $links='';
     $platforms=['Facebook'=>['facebook.com','fb.com'],'Instagram'=>['instagram.com'],'LinkedIn'=>['linkedin.com'],'YouTube'=>['youtube.com'],'X'=>['x.com','twitter.com'],'TikTok'=>['tiktok.com']];
     foreach($platforms as $label=>$domains){
         $url=replyLink($d[$label.'_url']??'',$domains);
-        if($url)$links.='<a href="'.$e($url).'" style="display:inline-block;padding:5px 8px;color:'.$color.';font-weight:bold">'.$label.'</a>';
+        if($url)$links.='<a href="'.$e($url).'" style="display:inline-block;padding:5px 7px;color:#fff;text-decoration:underline;font-weight:bold">'.$label.'</a>';
     }
     // Only publish the company's contact details, never the submitter's.
     $phone=trim($d['phone']??'');
@@ -86,27 +86,38 @@ function replyMarkup(array $brand,string $body):string {
     }
     $contact='';
     if($contacts){
-        $contact='<tr><td align="center" style="background:#f5f7fa;border-top:1px solid #e5eaf1;padding:8px 10px;font-size:0">';
+        $contact='<tr><td align="center" style="padding:8px 4px;background:#f5f7fb;border-top:1px solid #e4e9f1;font-size:0">';
         foreach($contacts as [$label,$symbol,$href,$value]){
-            $contact.='<a href="'.$e($href).'" aria-label="'.$label.' '.$e($value).'" style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;padding:9px 6px;font:bold 12px/20px Arial,sans-serif;color:'.$color.';text-decoration:none;overflow-wrap:anywhere;word-break:break-word">'
-                .'<span aria-hidden="true" style="font:15px/20px Arial,sans-serif;vertical-align:middle">'.$symbol.'</span>&nbsp;'.$e($value).'</a>';
+            $contact.='<a href="'.$e($href).'" aria-label="'.$label.' '.$e($value).'" style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;padding:7px 5px;font:12px/18px Arial,sans-serif;color:'.$color.';text-decoration:none;overflow-wrap:anywhere;word-break:break-word">'
+                .'<span aria-hidden="true" style="font-size:13px">'.$symbol.'</span>&nbsp;'.$e($value).'</a>';
         }
         $contact.='</td></tr>';
     }
-    $message=nl2br($e($body),false);
+    $message='';
+    foreach(preg_split('/\n[ \t]*\n+/',str_replace(["\r\n","\r"],"\n",trim($body))) as $paragraph){
+        $gap=$message===''?0:14;
+        $message.='<p style="margin:'.$gap.'px 0 0">'.nl2br($e($paragraph),false).'</p>';
+    }
     $year=date('Y');
+    $social=$links?'<div style="padding-bottom:6px">'.$links.'</div>':'';
     return <<<HTML
-<div style="background:#eef2f6;padding:20px 8px">
-<table role="presentation" align="center" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:auto;background:white;border-radius:14px;border-top:5px solid $color;color:#111;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere">
-<tr><td align="center" style="padding:18px;border-bottom:1px solid #e1e5ea;font:bold 22px Arial;color:$color">$logo</td></tr>
-<tr><td align="center" style="padding:20px 6% 24px">
-<div style="width:46px;line-height:46px;border-radius:50%;background:#dcf6e4;color:#116238;font-size:26px;font-weight:bold;margin:auto">&#10003;</div>
-<h1 style="font:bold 24px/1.25 Arial,sans-serif;letter-spacing:-0.5px;margin:12px 0 18px">Thank you for reaching out!</h1>
-<div data-reply-body style="text-align:left;line-height:1.65;margin-bottom:0;white-space:normal">$message</div>
+<div style="background:#edf1f6;padding:16px 8px">
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:auto;background:#fff;border-radius:14px;color:#111;font:16px/1.55 Arial,sans-serif;overflow-wrap:anywhere">
+<tr><td style="padding:20px 6%;border-bottom:1px solid #e4e9f1">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+<td width="48%" style="font:bold 18px Arial,sans-serif;color:$color">$logo</td>
+<td align="right"><span style="display:inline-block;background:#e5f7ed;color:#14633d;padding:6px 10px;border-radius:20px;font:bold 12px/17px Arial,sans-serif">&#10003;&nbsp; Enquiry received</span></td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:26px 6% 28px">
+<div style="width:38px;height:4px;background:$color;border-radius:3px;font-size:0;line-height:0">&nbsp;</div>
+<h1 style="color:$color;font:bold 26px/1.2 Arial,sans-serif;letter-spacing:-0.6px;margin:12px 0 18px">Thank you for reaching out!</h1>
+<div data-reply-body style="font:16px/1.55 Arial,sans-serif;color:#111">$message</div>
 </td></tr>
 $contact
-<tr><td align="center" style="border-top:1px solid #e1e5ea;padding:12px 8px 16px;font-size:13px">
-<div>$links</div><div style="padding-top:6px;font-size:12px">&copy; $year $name</div>
+<tr><td align="center" style="background:$color;border-radius:0 0 14px 14px;padding:14px 8px;color:#fff;font:12px/18px Arial,sans-serif">
+$social
+<div>&copy; $year $name</div>
 </td></tr></table></div>
 HTML;
 }

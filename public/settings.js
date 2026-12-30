@@ -275,7 +275,7 @@ function bindReplyPanel(){
   shadow.append(template.content)
   const accents=[...shadow.querySelectorAll('[style*="#061a37"]')].map(el=>[el,el.getAttribute('style')])
   const message=shadow.querySelector('[data-reply-body]')
-  message.style.whiteSpace='pre-wrap'
+  message.style.whiteSpace='pre-line'
   editor.querySelectorAll('[data-width]').forEach(button=>button.onclick=()=>{
    canvas.style.maxWidth=button.dataset.width+'px'
    editor.querySelectorAll('[data-width]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)))
@@ -285,7 +285,12 @@ function bindReplyPanel(){
   function preview(){
    const fill=v=>v.replace(/\{(name|business)\}/g,(_,k)=>k==='name'?'Alex':d.name)
    editor.querySelector('#replySubject').textContent=fill(fields.subject.value)
-   message.textContent=fill(fields.message.value)
+   message.replaceChildren(...fill(fields.message.value).trim().split(/\n[ \t]*\n+/).map((text,i)=>{
+    const p=document.createElement('p')
+    p.style.margin=i?'14px 0 0':'0'
+    p.textContent=text
+    return p
+   }))
    if(fields.automatic.checked)fields.accent.value=autoColor
    const color=mailAccent(fields.accent.value)
    form.querySelector('output').textContent=color

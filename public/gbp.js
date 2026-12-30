@@ -339,15 +339,15 @@ function openAudit(r){
  function discard(){return !busy&&(!dirty||confirm('Discard unsaved profile changes?'))}
  function warn(e){if(dirty){e.preventDefault();e.returnValue=''}}
 
- dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
+ dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2>'+
+ (viewer?'':'<span data-dirty hidden role="status">Unsaved changes</span><button type="button" data-save>Save changes</button>')+
+ '<button type="button" aria-label="Close" data-close>&times;</button></header>'+
  '<div class="auIntro"><div class="auCompany">'+auditBadge(d)+'<div><h3>'+esc(d.name)+'</h3><a target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a></div></div>'+
  '<div class="auStatuses"><label>Business Profile Status<select data-profile-status>'+auditStatusOptions(d)+'</select></label></div>'+
  '<div class="auRow">Profile completion <b id="auPercent"></b></div><progress max="100" aria-label="Profile completion"></progress></div>'+
  '<div class="auTabs">'+['Contact details','Checklist','History'].map((title,i)=>'<button type="button" data-tabindex="'+i+'">'+title+'</button>').join('')+'</div>'+
  '<div class="auScroll"><div data-pane class="auReadout"></div><div data-pane class="auChecklist">'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
- '<div class="auFoot"><div><strong data-dirty hidden>Unsaved changes &middot; </strong>Last checked: '+esc(d.checkedDate||'Never')+esc(d.gCheckedBy?' by '+d.gCheckedBy:'')+'</div>'+
- '<div role="alert"></div><div class="auRow"><button type="button" data-close>'+(viewer?'Close':'Cancel')+'</button>'+
- (viewer?'':'<button type="button" data-save class="blue">Save changes</button>')+'</div></div>'
+ '<div class="auFoot"><div role="alert"></div>Last checked: '+esc(d.checkedDate||'Never')+esc(d.gCheckedBy?' by '+d.gCheckedBy:'')+'</div>'
  document.body.append(dlg)
  const find=s=>dlg.querySelector(s),all=s=>dlg.querySelectorAll(s),error=find('[role=alert]')
  const control=k=>find('[data-value="'+k+'"]')
@@ -364,7 +364,7 @@ function openAudit(r){
  }
  function refresh(){
   dirty=!viewer&&(initialReview!==JSON.stringify(review)||d.profile!==r.data.profile||fields.some(([k])=>d[k]!==r.data[k]||d['proposed_'+k]!==r.data['proposed_'+k]))
-  find('[data-dirty]').hidden=!dirty
+  if(!viewer)find('[data-dirty]').hidden=!dirty
   drawChecklist()
   const color='au-'+auditCombinedColor(d)
   find('[data-profile-status]').className=color

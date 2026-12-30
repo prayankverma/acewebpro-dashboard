@@ -43,7 +43,7 @@
 #profileAudit :is(header,.auIntro,.auFoot,.auScroll,.auTabs){padding-inline:22px}
 #profileAudit header{padding-block:15px 8px;height:auto}
 #profileAudit h2,#profileAudit h3{margin:0;font-size:21px;line-height:1.3}
-#profileAudit header button{font-size:26px;padding:3px 9px;border:0;background:none}
+#profileAudit header [data-close]{font-size:26px;padding:3px 9px;border:0;background:none}
 .auRow{justify-content:space-between}
 .auIntro .auMark{width:52px;height:52px;font-size:19px}
 .auIntro a{display:inline-block;margin:4px 0;color:#124fd1;font-weight:600;font-size:13px}
@@ -75,9 +75,8 @@
 @media(max-width:440px){.auPair{grid-template-columns:1fr;gap:6px}}
 .auEvent div{margin:5px 0;white-space:pre-wrap;color:black}
 .auEvent small{color:black}
-.auFoot{border-top:1px solid #dae2ee;padding-block:14px;color:black;font-size:13px}
-.auFoot .auRow{margin-top:13px}
-.auFoot [role=alert]:not(:empty){color:#ac1932;margin-top:8px}
+#profileAudit .auFoot{border-top:1px solid #dae2ee;padding-block:7px;color:black;font-size:12px;line-height:1.4}
+.auFoot [role=alert]:not(:empty){color:#ac1932;margin-bottom:4px}
 @media(max-width:900px){.auCards{grid-template-columns:repeat(3,1fr)}.auCards .auCard{padding:12px}.auTools input{width:100%}}
 @media(max-width:540px){.auCards{grid-template-columns:repeat(2,1fr);gap:8px}.auTabs{gap:12px}.auTabs button{font-size:13px}#profileAudit :is(header,.auIntro,.auFoot,.auScroll,.auTabs){padding-inline:14px}.auTable .gridScroll td:first-child,.auTable .gridScroll th:first-child{position:static}}
 
@@ -122,9 +121,9 @@
 }
 #profileAudit.auWide{width:min(880px,100vw)}
 .auSticky{position:sticky;top:0;background:white;z-index:2}
-.auFilters,.auDone{display:flex;align-items:center;gap:5px;padding:9px 0;overflow-x:auto}
-#profileAudit .auFilters button,#profileAudit .auDone button{white-space:nowrap;min-height:30px;padding:4px 10px;font-size:12px;background:white;color:#102743;border:1px solid #dae2ee;border-radius:6px}
-#profileAudit .auFilters [aria-pressed=true],#profileAudit .auDone [data-done]{background:#164ec7;color:white;border-color:#164ec7}
+.auDone{display:flex;align-items:center;gap:5px;padding:9px 0;overflow-x:auto}
+#profileAudit .auDone button{white-space:nowrap;min-height:30px;padding:4px 10px;font-size:12px;background:white;color:#102743;border:1px solid #dae2ee;border-radius:6px}
+#profileAudit .auDone [data-done]{background:#164ec7;color:white;border-color:#164ec7}
 .auLine{display:grid;grid-template-columns:1fr 1.45fr 1.55fr 112px 48px;align-items:center;gap:10px;padding:5px 10px;font-size:13px;color:black;border-bottom:1px solid #e0e7f0;overflow-wrap:anywhere}
 .auLine>*{min-width:0}
 .auHead{background:#061a37;color:white;font-weight:600;padding-block:10px}
@@ -137,7 +136,20 @@
 .auChecklist [data-editor]{background:#f6f9ff;padding:0 12px;border-left:3px solid #1958dc;scroll-margin-top:96px}
 .auChecklist .auField{border:0;padding-bottom:0}
 .auDone{justify-content:flex-end}
-#profileAudit [data-dirty]{color:#994400}
+#profileAudit header{flex-wrap:wrap;gap:6px}
+#profileAudit #auTitle{margin-right:auto}
+#profileAudit [data-dirty]{color:#994400;font-size:12px;font-weight:600}
+#profileAudit header [data-save]{font-size:13px;white-space:nowrap}
+#profileAudit .auFilters{display:flex;gap:18px;overflow-x:auto;align-items:center}
+#profileAudit .auFilters button{flex:none;background:none;border:0;border-radius:0;box-shadow:none;color:#34445b;font-size:13px;min-height:36px;padding:7px 0;white-space:nowrap}
+#profileAudit .auFilters button:is(:hover,[aria-pressed=true]){color:#164ec7}
+#profileAudit .auFilters button[aria-pressed=true]{box-shadow:inset 0 -2px #164ec7;font-weight:700}
+#profileAudit .auFilters button:focus-visible{outline-offset:-2px}
+@media(max-width:520px){
+ #profileAudit #auTitle{font-size:16px}
+ #profileAudit header [data-save]{padding:7px 9px;font-size:12px}
+ #profileAudit [data-dirty]{order:1;flex-basis:100%}
+}
 @media(max-width:680px){
  .auLine{grid-template-columns:minmax(0,1fr) auto 32px;gap:3px 7px;padding:6px 3px}
  .auHead{display:none}

@@ -55,10 +55,10 @@ function newPassword(array $b):string{
     if(strlen($pw)<12||strlen($pw)>72||str_contains($pw,"\0"))fail('Use a password of 12 to 72 bytes.');
     return password_hash($pw,PASSWORD_DEFAULT);
 }
-function signIn(array $u):void{
+function signIn(array $u,bool $loadDashboard=false):void{
     session_regenerate_id(true);
     $_SESSION=['last'=>time(),'user'=>$u['email'],'version'=>(int)$u['version_no']];
-    reply(['ok'=>true]);
+    if(!$loadDashboard)reply(['ok'=>true]);
 }
 function authorize(PDO $p,string $op,array $b):array{
     authSchema($p);
@@ -119,7 +119,9 @@ function authorize(PDO $p,string $op,array $b):array{
             if($reset)reply(['ok'=>true]);
         }
         sqlRun($p,'UPDATE ace_users SET last_login=? WHERE email=?',[time(),$email]);
-        signIn($u);
+        signIn($u,($b['loadDashboard']??false)===true);
+        // Continue through the normal session and role checks for a dashboard read.
+        $op='list';
     }
     if(($_SESSION['last']??0)<time()-7200||!isset($_SESSION['user']))reply($guest);
     $uid=$_SESSION['user'];

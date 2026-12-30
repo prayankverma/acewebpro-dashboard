@@ -23,7 +23,7 @@
 #login .link{display:block;width:auto;margin:14px auto 0;color:#215493;font-size:13px;font-weight:600;padding:2px}
 #login [data-mode=password] .link{margin:10px 0 0 auto}
 #login .blue{height:47px;margin-top:21px;background:#061a37;border:0;border-radius:10px;font-size:15px;color:white;font-weight:600}
-#login button:disabled{opacity:1;border-style:dashed;cursor:wait}
+#login button:disabled{opacity:1;cursor:wait}
 #login [role=status]:not(:empty){background:#edf6ff;color:#214b78;padding:10px 12px;border-radius:8px;font-size:13px}
 #login [role=status].signError:not(:empty){color:#9a2525;background:#fff0f0}
 #login #signCode{letter-spacing:.38em;text-align:center;font-size:20px}

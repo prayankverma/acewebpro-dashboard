@@ -64,6 +64,9 @@ async function api(op='list',items=[],password=''){
  let res=await fetch('index.php?api',{method:'POST',headers:{'X-Ace':'1','Content-Type':'application/json'},body:JSON.stringify({op,password,rows:items.map(({id,rev,data,logo,logoChanged})=>({id,rev,data,...(logoChanged?{logo:logo||""}:{})}))})});
  if(!res.ok)throw Error('Server error '+res.status);
  let out=await res.json();if(out.error)throw Error(out.error);
+ return applyDashboard(out,op)
+}
+function applyDashboard(out,op='list'){
  if(op==='logout'){location.reload();return false}
  if(out.login){clearReports();speedState={};resetGBP();gaStatus={};$('#socialEditor')?.close();scStatus={};scFilter='review';scPick.company='';document.body.classList.add('locked');authState=out;account=null;page=0;draft=null;portfolio={domains:[]};hostMessage="";rows=[];drawer.close();drawer.innerHTML='';signForm();return false}
  speedState=out.speed||{};gbpConfig=out.gbp||{};gaStatus=out.analytics||{};scStatus=out.searchConsole||{};account=out.account;portfolio=out.portfolio||{domains:[]};hostMessage="";rows=out.rows.map(r=>({...r,log:r.log.filter(([k])=>!['task','dueDate','stage'].includes(k)),data:{...defaults(),...r.data}}));applyGAStatus();login.close();login.innerHTML='';document.body.classList.remove('locked');if(op==="login"||op==="list"){setTimeout(checkDaily,100);if(isOwner())businessSnapshots('due')}return true

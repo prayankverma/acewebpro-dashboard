@@ -135,6 +135,9 @@ document.addEventListener('submit',async e=>{
  if(fields.newPassword&&fields.newPassword!==fields.repeat)return msg('Passwords do not match.')
  delete fields.repeat
  authWait=true
+ const submit=mode&&f.querySelector('button[type=submit]')
+ const caption=submit?.textContent
+ if(submit&&(mode==='password'||mode==='otpCode'))submit.textContent='Signing in…'
  f.querySelectorAll('button').forEach(b=>b.disabled=true)
  try{
  if(op){
@@ -150,12 +153,13 @@ document.addEventListener('submit',async e=>{
  await accountRequest('resetPassword',{...fields,email:authEmail})
  signForm('password','Password updated. Sign in with your new password.')
  }else{
- await accountRequest(mode==='password'?'login':'verifyCode',{...fields,email:authEmail})
+ const result=await accountRequest(mode==='password'?'login':'verifyCode',{...fields,email:authEmail,loadDashboard:true})
  authEmail=''
- if(await api())go(account.owner?0:10)
+ const loaded=result.rows?applyDashboard(result):await api()
+ if(loaded)go(account.owner?0:10)
  }
  }
- }catch(err){msg(err.message)}finally{authWait=false;f.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }catch(err){msg(err.message)}finally{authWait=false;if(submit)submit.textContent=caption;f.querySelectorAll('button').forEach(b=>b.disabled=false)}
 })
 function editUser(i){
  const u=account.members[i],self=u.level_name==='owner'

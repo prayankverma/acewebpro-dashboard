@@ -269,12 +269,13 @@ function openAudit(r){
   const attrs=' data-value="'+key+'" maxlength="1200"'
   return '<label>'+title+(long?'<textarea rows="3"'+attrs+'>'+esc(value)+'</textarea>':'<input'+attrs+' value="'+esc(value)+'">')+'</label>'
  }
+ const copyIcon='<svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg>'
  const renderField=field=>{
   const [k,title,base]=field,target=auditTarget(d,k,base)
   const original=d[base]||(base==='website'?d.url:'')
   return '<section class="auField"><div class="auRow"><b>'+title+'</b>'+stateSelect(field)+'</div><div class="auPair">'+input(k,d[k],'Current on Google')+
    '<div class="auTarget">'+input('proposed_'+k,target,'Updated details')+'<button type="button" data-copy="'+k+'" aria-label="Copy updated '+title+'">'+
-   '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg></button></div></div>'+
+   ''+copyIcon+'</button></div></div>'+
    (!viewer&&original?'<button type="button" class="link" data-original="'+k+'">Use business details</button>':'')+
    '<button class="link" type="button" data-confirm="'+k+'" hidden>Mark live</button></section>'
  }
@@ -282,8 +283,9 @@ function openAudit(r){
  const detailRow=([k,title],state)=>{
   const value=detailValue(k)
   if(!value||state==='na')return ''
-  return '<section class="auField"><div class="auRow"><b>'+title+'</b><span class="auSelect '+state+'">'+fieldStates[state]+'</span></div>'+
-   '<div class="auRow auDetail"><span>'+esc(value)+'</span><button type="button" data-copy-detail="'+k+'" aria-label="Copy '+title+'">Copy</button></div></section>'
+  return '<section class="auDetail"><div><b>'+title+'</b><div class="auText">'+esc(value)+'</div></div>'+
+   '<span class="auSelect '+state+'">'+fieldStates[state]+'</span>'+
+   '<button type="button" data-copy-detail="'+k+'" title="Copy '+title+'" aria-label="Copy '+title+'">'+copyIcon+'</button></section>'
  }
  const checklist=fields.map(renderField).join('')
  dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+

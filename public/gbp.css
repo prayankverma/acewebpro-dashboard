@@ -99,6 +99,14 @@
 
 #profileAudit textarea{width:100%;resize:vertical;border:1px solid #c8d3e2;border-radius:7px;padding:9px;font:inherit;color:black}.auTarget textarea{padding-right:34px!important}.auField [data-original]{margin:8px 12px 0 0;font-size:13px}
 
-#profileAudit .auDetail>span{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#111}
-#profileAudit .auDetail button{flex:none;color:#1253c7}
-#profileAudit .auReadout .auSelect{border-radius:6px}
+#profileAudit .auDetail{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e0e7f0;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+#profileAudit .auDetail b{font-size:13px}
+#profileAudit .auText{white-space:pre-wrap;color:#111;margin-top:2px}
+#profileAudit .auDetail .auSelect{font-size:12px;padding:3px 7px;border-radius:5px;white-space:nowrap}
+#profileAudit .auDetail button{display:grid;place-items:center;width:32px;height:32px;min-height:0;padding:0;border:0;background:transparent;box-shadow:none;color:#354e71;cursor:pointer}
+#profileAudit .auDetail button:hover{color:#1253c7}
+#profileAudit .auDetail button:focus-visible{outline:2px solid #1253c7;outline-offset:-2px}
+@media(max-width:420px){
+ #profileAudit .auDetail{gap:4px;grid-template-columns:minmax(0,1fr) auto 36px}
+ #profileAudit .auDetail button{width:36px;height:36px}
+}

@@ -94,7 +94,7 @@ function importAuditRows(headers,lines){
  if(account?.me.role==='viewer')throw Error('Viewer access is read-only.')
  const expected=auditExport([])[0]
  const legacy=expected.slice(0,expected.indexOf('Maps URL')+1)
- if(![expected,legacy].some(h=>JSON.stringify(h)===JSON.stringify(headers)))
+ if(![expected,expected.slice(0,expected.indexOf('Revision')+1),legacy].some(h=>JSON.stringify(h)===JSON.stringify(headers)))
   throw Error('Use Export Excel in GMB Tracker and keep the original headers.')
  if(!lines.length||lines.length>500)throw Error('Import 1-500 profiles at a time.')
  const normalize=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase()
@@ -106,7 +106,7 @@ function importAuditRows(headers,lines){
   const matches=rows.filter(r=>normalize(r.data.name)===normalize(name)&&(!id||r.id===id))
   if(!name||matches.length!==1||seen.has(matches[0].id))throw Error('Unknown or duplicate company: '+(name||'(blank)'))
   const source=matches[0]
-  if(headers.length===expected.length&&(!id||cell('Revision')!==String(source.rev)))
+  if(headers.includes('Revision')&&(!id||cell('Revision')!==String(source.rev)))
    throw Error('Missing ID or outdated revision for '+name+'. Export again.')
   seen.add(source.id)
   const record=structuredClone(source),d=record.data,review=auditParse(d.gAudit)
@@ -117,6 +117,7 @@ function importAuditRows(headers,lines){
    if(value.length>1200)throw Error('Value too long for '+name)
    d[k]=value;changed.push(k);dirty=true
   }
+  for(const [k,label] of [['profile','Profile status'],['rating','Rating'],['reviews','Reviews']])apply(k,cell(label),d[k])
   for(const field of [...auditContacts,...auditList]){
    const [k,title,base]=field,contact=base!==undefined
    const before=auditStatus(source.data,review,field)
@@ -162,14 +163,15 @@ async function importBook(file){
  if(file.size>8000000)throw Error('Maximum file size is 8 MB');
  let zip=await JSZip.loadAsync(file),parse=async path=>{
  let entry=zip.file(path);if(!entry||entry._data.uncompressedSize>20000000)throw Error('Use a smaller Ace template workbook');
- let doc=new DOMParser().parseFromString(await entry.async('string'),'application/xml');if(doc.querySelector('parsererror, f'))throw Error('Use valid cells with values only');return doc};
- let strings=zip.file('xl/sharedStrings.xml')?[...(await parse('xl/sharedStrings.xml')).querySelectorAll('si')].map(x=>x.textContent):[];
- let doc=await parse('xl/worksheets/sheet1.xml'),lines=[...doc.querySelectorAll('sheetData row')].map(row=>{
- let values=[];for(let cell of row.querySelectorAll('c')){
+ let doc=new DOMParser().parseFromString(await entry.async('string'),'application/xml');if(doc.querySelector('parsererror')||doc.getElementsByTagNameNS('*','f').length)throw Error('Use valid cells with values only');return doc};
+ const elements=(node,name)=>node.getElementsByTagNameNS('*',name)
+ let strings=zip.file('xl/sharedStrings.xml')?[...elements(await parse('xl/sharedStrings.xml'),'si')].map(x=>x.textContent):[];
+ let doc=await parse('xl/worksheets/sheet1.xml'),lines=[...elements(doc,'row')].map(row=>{
+ let values=[];for(let cell of elements(row,'c')){
  let pos=cell.getAttribute('r').match(/^[A-Z]+/)[0],i=[...pos].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
  if(i>200)throw Error('Unexpected column');
- let v=cell.querySelector('v')?.textContent||'',type=cell.getAttribute('t');
- values[i]=type==='s'?strings[+v]:type==='inlineStr'?cell.querySelector('is')?.textContent:v}
+ let v=elements(cell,'v')[0]?.textContent||'',type=cell.getAttribute('t');
+ values[i]=type==='s'?strings[+v]:type==='inlineStr'?elements(cell,'is')[0]?.textContent:v}
  return values}).filter(x=>x.some(Boolean));
  const incoming=lines.shift()
  if(page!==tracker)throw Error('Reopen the tracker and import again.')

@@ -97,7 +97,7 @@ const auditList=[
  ['logo','Business logo'],['cover','Cover photo'],['photos','Business photos'],['services','Services'],['social','Social links']
 ]
 const auditStates={correct:'Correct',missing:'Missing',update:'Update required',submitted:'Submitted',unchecked:'Unchecked',na:'Not applicable'}
-const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
+const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',suspended:'Suspended',unverified:'Not Verified',pending:'Pending Verification',verified:'Verified',unknown:'Verification Unknown',active:'Active',closed:'Closed',duplicate:'Duplicate',unrecorded:'Profile Status Unknown',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
 function auditParse(raw){
  try{return JSON.parse(raw||'{}')||{}}catch{return {}}
 }
@@ -123,15 +123,19 @@ function auditSummary(d,review=auditParse(d.gAudit)){
  const elapsed=v=>(Date.parse(today())-Date.parse(v))/86400000
  const due=!d.checkedDate||elapsed(d.checkedDate)>=30
  const late=Object.values(review).some(v=>v?.state==='submitted'&&elapsed(v.since)>=7)
- return {states,pct,due,late}
+ return {states,pct,due,late,profile:d.profile||'Unknown',verification:d.gmb||'Unknown'}
 }
 function auditMatch(a,filter){
  if(filter==='all')return true
- if(filter==='correct')return a.pct===100
+ if(filter==='correct')return a.pct===100&&a.verification==='Verified'&&a.profile==='Active'
+ const profiles={suspended:'Suspended',active:'Active',closed:'Closed',duplicate:'Duplicate',unrecorded:'Unknown'}
+ const checks={verified:'Verified',unverified:'Not Verified',pending:'Pending',unknown:'Unknown'}
+ if(Object.hasOwn(profiles,filter))return a.profile===profiles[filter]
+ if(Object.hasOwn(checks,filter))return a.verification===checks[filter]
  if(filter==='due'||filter==='late')return a[filter]
  return a.states.includes(filter)
 }
-function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct]}
+function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct,a.profile,a.verification]}
 function auditBadge(d){
  const name=d.name||'Business'
  const logo=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()
@@ -141,15 +145,15 @@ function auditMeter(pct){return '<div class="auMeter"><b>'+pct+'%</b><progress m
 function auditDot(state){return '<i class="auDot '+state+'" role="img" aria-label="'+auditStates[state]+'"></i>'}
 function renderGBP(){
  const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v})=>[r.data.name,r.data.website,r.data.city,...v].join(' ').toLowerCase().includes(query))
- const cards=Object.keys(auditFilters).slice(0,5).map(k=>btn(auditFilters[k]+'<b>'+items.filter(x=>auditMatch(x.a,k)).length+'</b>','gbpFilter:'+k,'auCard '+k+(gbpFilter===k?' chosen':''))).join('')
+ const cards=Object.keys(auditFilters).slice(0,10).map(k=>btn(auditFilters[k]+'<b>'+items.filter(x=>auditMatch(x.a,k)).length+'</b>','gbpFilter:'+k,'auCard '+k+(gbpFilter===k?' chosen':''))).join('')
  const list=items.filter(x=>auditMatch(x.a,gbpFilter))
- activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete'],list)
+ activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete','Profile status','Verification'],list)
  const choice=tableSize(),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size))
  num=Math.min(num,max)
  const body=list.slice((num-1)*size,num*size).map(({r,a,v})=>[
   '<div class="auCompany">'+auditBadge(r.data)+'<div><b>'+esc(r.data.name)+'</b>'+(a.late?'<small>Follow-up due</small>':a.due?'<small>Review due</small>':'')+'</div></div>',
   ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(auditStates[a.states[i]]+' - '+value)+'">'+auditDot(a.states[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
-  auditMeter(a.pct),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'link')])
+  auditMeter(a.pct),...[a.profile,a.verification].map(value=>'<span class="pill '+tone(value)+'">'+esc(value)+'</span>'),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'link')])
  $('#panel').innerHTML='<div class="auCards">'+cards+'</div><section class="auTable">'+
  '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
  Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+(account?.me.role==='viewer'?'':btn('Import Excel','import'))+btn('Export Excel','export','blue')+'</div>'+
@@ -165,9 +169,9 @@ function renderGBP(){
 }
 const auditValueFields=auditList.slice(0,11).filter(([k])=>k!=='maps')
 function auditExport(list){
- return [['Company',...auditContacts.flatMap(([,title])=>[title,'Correct '+title,title+' status']),...auditList.map(x=>x[1]+' check'),'Completion','Last checked','Checked by','Maps URL',...auditValueFields.map(([,title])=>title),'Business ID','Revision'],
+ return [['Company',...auditContacts.flatMap(([,title])=>[title,'Correct '+title,title+' status']),...auditList.map(x=>x[1]+' check'),'Completion','Last checked','Checked by','Maps URL',...auditValueFields.map(([,title])=>title),'Business ID','Revision','Profile status','Rating','Reviews'],
  ...list.map(({r,a})=>[r.data.name,...auditContacts.flatMap(([k,,base],i)=>[r.data[k]||'',auditTarget(r.data,k,base),auditStates[a.states[i]]]),
- ...a.states.slice(4).map(s=>auditStates[s]),a.pct+'%',r.data.checkedDate||'',r.data.gCheckedBy||'',r.data.maps||'',...auditValueFields.map(([k])=>r.data[k]||''),r.id,r.rev])]
+ ...a.states.slice(4).map(s=>auditStates[s]),a.pct+'%',r.data.checkedDate||'',r.data.gCheckedBy||'',r.data.maps||'',...auditValueFields.map(([k])=>r.data[k]||''),r.id,r.rev,r.data.profile||'',r.data.rating||'',r.data.reviews||''])]
 }
 function auditActivity(key,value){
  if(!value)return ''
@@ -189,6 +193,7 @@ function auditHistory(r){
    for(const [k,label] of fields)if((a[k]?.state||'unchecked')!==(b[k]?.state||'unchecked'))add(label+' status',auditStates[a[k]?.state]||'Unchecked',auditStates[b[k]?.state])
   }else{
    const field=fields.find(([k])=>key===k||key==='proposed_'+k)
+   if(key==='profile')add('Profile status',old,value)
    if(field)add((key.startsWith('proposed_')?'Correct ':'')+field[1],old,value)
    if(key==='gReviewStamp')entries.push('<div class="auEvent"><b>Profile checked</b>'+stamp+'</div>')
   }
@@ -214,12 +219,13 @@ function openAudit(r){
  }).join('')
  const checklist=auditList.map((field,i)=>{
   const [k,title]=field
-  const control=k==='gmb'?'<select aria-label="Verification value" data-value="gmb">'+choices(options.gmb,d.gmb,'Choose verification')+'</select>':
+  const control=k==='gmb'?'':
    i<11?'<input aria-label="'+title+'" data-value="'+k+'" value="'+esc(d[k])+'" maxlength="1200">':''
   return '<section class="auField"><div class="auRow"><b>'+title+'</b>'+stateSelect(field)+'</div>'+control+'</section>'
  }).join('')
  dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
  '<div class="auIntro"><div class="auCompany">'+auditBadge(d)+'<div><h3>'+esc(d.name)+'</h3><a target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a></div></div>'+
+ '<div class="auPair auStatuses"><label>Profile status<select data-value="profile">'+choices(options.profile,d.profile,'Unknown')+'</select></label><label>Verification<select data-value="gmb">'+choices(options.gmb,d.gmb,'Unknown')+'</select></label></div>'+
  '<div class="auRow">Profile completion <b id="auPercent"></b></div><progress max="100" aria-label="Profile completion"></progress></div>'+
  '<div class="auTabs">'+['Contact details','Checklist','History'].map((title,i)=>'<button type="button" data-tabindex="'+i+'">'+title+'</button>').join('')+'</div>'+
  '<div class="auScroll"><div data-pane>'+cards+'</div><div data-pane>'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+

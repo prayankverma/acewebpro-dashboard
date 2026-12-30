@@ -74,3 +74,6 @@
 .auCompany small,.auEvent small{margin:4px 0 0;letter-spacing:normal}
 #profileAudit header{border:0;position:static}
 #profileAudit .auFoot,#profileAudit .auIntro,#profileAudit header,#profileAudit .auTabs{flex-shrink:0}
+
+.auStatuses{margin-top:12px}.auCards .suspended b,.auCards .unverified b{color:#be2433}.auCards .verified b{color:#087741}.auCards .pending b{color:#a94b00}.auCards .auCard{padding:12px;gap:5px}
+@media(max-width:540px){.auCards .auCard:first-child{grid-column:auto}.auStatuses{grid-template-columns:1fr 1fr}}

@@ -143,9 +143,34 @@ function auditBadge(d){
 }
 function auditMeter(pct){return '<div class="auMeter"><b>'+pct+'%</b><progress max="100" value="'+pct+'"></progress></div>'}
 function auditDot(state){return '<i class="auDot '+state+'" role="img" aria-label="'+auditStates[state]+'"></i>'}
+const auditIcons={
+ all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ correct:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 7-7',
+ missing:'M12 3L2 21h20L12 3zM12 9v5m0 3v.2',
+ update:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4M13 21h8',
+ submitted:'M22 2L2 10l9 3 3 9 8-20zM11 13L22 2',
+ suspended:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14',
+ verified:'M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6',
+ unverified:'M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM9 9l6 6m0-6l-6 6',
+ pending:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ unknown:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 3v.2'
+}
+function auditColor(value){
+ if(['Verified','Active','correct','verified'].includes(value))return 'green'
+ if(['Suspended','Not Verified','Closed','suspended','unverified','missing'].includes(value))return 'red'
+ if(['Pending','Duplicate','pending','update'].includes(value))return 'amber'
+ return ['all','submitted'].includes(value)?'blue':'neutral'
+}
+function auditCards(items,title,keys){
+ return '<section class="auGroup"><h2>'+title+'</h2><div class="auCards">'+keys.map(k=>{
+  const icon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+auditIcons[k]+'"/></svg>'
+  return '<button type="button" data-a="gbpFilter:'+k+'" aria-pressed="'+(gbpFilter===k)+'" class="auCard au-'+auditColor(k)+(gbpFilter===k?' chosen':'')+'"><span>'+auditFilters[k]+'</span><b>'+items.filter(x=>auditMatch(x.a,k)).length+'</b>'+icon+'</button>'
+ }).join('')+'</div></section>'
+}
 function renderGBP(){
  const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v})=>[r.data.name,r.data.website,r.data.city,...v].join(' ').toLowerCase().includes(query))
- const cards=Object.keys(auditFilters).slice(0,10).map(k=>btn(auditFilters[k]+'<b>'+items.filter(x=>auditMatch(x.a,k)).length+'</b>','gbpFilter:'+k,'auCard '+k+(gbpFilter===k?' chosen':''))).join('')
+ const cards=auditCards(items,'Profile overview',['all','correct','missing','update','submitted','suspended'])+
+  auditCards(items,'Verification status',['verified','pending','unverified','unknown'])
  const list=items.filter(x=>auditMatch(x.a,gbpFilter))
  activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete','Profile status','Verification'],list)
  const choice=tableSize(),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size))
@@ -153,8 +178,8 @@ function renderGBP(){
  const body=list.slice((num-1)*size,num*size).map(({r,a,v})=>[
   '<div class="auCompany">'+auditBadge(r.data)+'<div><b>'+esc(r.data.name)+'</b>'+(a.late?'<small>Follow-up due</small>':a.due?'<small>Review due</small>':'')+'</div></div>',
   ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(auditStates[a.states[i]]+' - '+value)+'">'+auditDot(a.states[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
-  auditMeter(a.pct),...[a.profile,a.verification].map(value=>'<span class="pill '+tone(value)+'">'+esc(value)+'</span>'),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'link')])
- $('#panel').innerHTML='<div class="auCards">'+cards+'</div><section class="auTable">'+
+  auditMeter(a.pct),...[a.profile,a.verification].map(value=>'<span class="auPill au-'+auditColor(value)+'">'+esc(value)+'</span>'),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'link')])
+ $('#panel').innerHTML=cards+'<section class="auTable">'+
  '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
  Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+(account?.me.role==='viewer'?'':btn('Import Excel','import'))+btn('Export Excel','export','blue')+'</div>'+
  (body.length?gridTable(activeGrid,body):'<div class="empty">No matching profiles</div>')+
@@ -244,6 +269,7 @@ function openAudit(r){
   review[k]={state,since:state===review[k]?.state?review[k].since:today()}
  }
  function refresh(){
+  for(const key of ['profile','gmb'])control(key).className='au-'+auditColor(d[key])
   const a=auditSummary(d,review)
   find('progress').value=a.pct
   find('#auPercent').textContent=a.pct+'%'
@@ -263,7 +289,7 @@ function openAudit(r){
   const k=key.replace(/^proposed_/,'')
   if(key!==k&&!d[key])e.target.placeholder=auditTarget(d,k,auditContacts.find(x=>x[0]===k)?.[2])||''
   const field=fields.find(x=>x[0]===k)
-  if(!field)return
+  if(!field){refresh();return}
   setState(k,'unchecked')
   if(field[2]!==undefined&&d[k]&&auditTarget(d,k,field[2])&&normal(field[2],d[k])===normal(field[2],auditTarget(d,k,field[2])))setState(k,'correct')
   refresh()

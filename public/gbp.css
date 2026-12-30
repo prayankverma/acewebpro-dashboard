@@ -11,7 +11,7 @@
 /* Manual profile review */
 #panel:has(.auCards){background:transparent;box-shadow:none;border:none;overflow:visible}
 .auTable,.auCard{background:white;border:1px solid #dae2ee;border-radius:12px;overflow:hidden}
-.auCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.auCards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:20px}
 .auCards .auCard{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px;text-align:left;color:#061a37;font-size:14px;font-weight:600;white-space:normal}
 .auCard.chosen{border-color:#2362dd;box-shadow:0 0 0 1px #2362dd}
 .auCards .auCard b{font-size:28px;font-weight:500;line-height:1;color:var(--ink,#061a37)}
@@ -69,11 +69,27 @@
 .auFoot .auRow{margin-top:13px}
 .auFoot [role=alert]:not(:empty){color:#ac1932;margin-top:8px}
 @media(max-width:900px){.auCards{grid-template-columns:repeat(3,1fr)}.auCards .auCard{padding:12px}.auTools input{width:100%}}
-@media(max-width:540px){.auCards{grid-template-columns:repeat(2,1fr);gap:8px}.auCards .auCard:first-child{grid-column:span 2;flex-direction:row;align-items:center}.auPair{grid-template-columns:1fr}.auTabs{gap:12px}.auTabs button{font-size:13px}#profileAudit :is(header,.auIntro,.auFoot,.auScroll,.auTabs){padding-inline:14px}.auTable .gridScroll td:first-child,.auTable .gridScroll th:first-child{position:static}}
+@media(max-width:540px){.auCards{grid-template-columns:repeat(2,1fr);gap:8px}.auPair{grid-template-columns:1fr}.auTabs{gap:12px}.auTabs button{font-size:13px}#profileAudit :is(header,.auIntro,.auFoot,.auScroll,.auTabs){padding-inline:14px}.auTable .gridScroll td:first-child,.auTable .gridScroll th:first-child{position:static}}
 
 .auCompany small,.auEvent small{margin:4px 0 0;letter-spacing:normal}
 #profileAudit header{border:0;position:static}
 #profileAudit .auFoot,#profileAudit .auIntro,#profileAudit header,#profileAudit .auTabs{flex-shrink:0}
 
-.auStatuses{margin-top:12px}.auCards .suspended b,.auCards .unverified b{color:#be2433}.auCards .verified b{color:#087741}.auCards .pending b{color:#a94b00}.auCards .auCard{padding:12px;gap:5px}
-@media(max-width:540px){.auCards .auCard:first-child{grid-column:auto}.auStatuses{grid-template-columns:1fr 1fr}}
+.auStatuses{margin-top:12px}
+@media(max-width:540px){.auStatuses{grid-template-columns:1fr 1fr}}
+
+.au-green{--ink:#087741;--tint:#eaf9ef;--line:#97daba}
+.au-red{--ink:#b01e32;--tint:#fff0f1;--line:#f3adb4}
+.au-amber{--ink:#944600;--tint:#fff6df;--line:#efc477}
+.au-blue{--ink:#1552c3;--tint:#ebf3ff;--line:#abc7fc}
+.au-neutral{--ink:#45526b;--tint:#f1f4f9;--line:#cbd4e3}
+.auGroup h2{font-size:16px;color:#061a37;margin:0 0 10px}
+.auGroup+.auGroup .auCards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.auCards .auCard{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:13px}
+.auCard>span{grid-column:1/-1}
+.auCard svg{width:34px;height:34px;padding:7px;background:var(--tint);color:var(--ink);border-radius:10px}
+.auTable .auPill,#profileAudit .auStatuses select{color:var(--ink);background-color:var(--tint);border:1px solid var(--line);font-weight:600;opacity:1}
+.auTable .auPill{display:inline-block;border-radius:20px;padding:5px 10px;font-size:12px;white-space:nowrap}
+#profileAudit .auStatuses option{color:#061a37;background:white}
+@media(max-width:1250px){.auCards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.auCards,.auGroup+.auGroup .auCards{grid-template-columns:repeat(2,minmax(0,1fr))}.auCards .auCard{padding:10px;font-size:13px}}

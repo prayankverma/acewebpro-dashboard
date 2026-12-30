@@ -124,7 +124,9 @@ function importAuditRows(headers,lines){
    const count=changed.length
    if(contact){
     apply(k,cell(title),d[k])
-    apply('proposed_'+k,cell('Correct '+title),auditTarget(source.data,k,base))
+    const proposed=cell('Correct '+title)
+    const businessValue=d[base]||(base==='website'?d.url:'')
+    if(proposed!==businessValue||d['proposed_'+k])apply('proposed_'+k,proposed,auditTarget(source.data,k,base))
    }else if(k==='maps')apply(k,cell('Maps URL'),d[k])
    else if(auditValueFields.includes(field))apply(k,cell(title),d[k])
    const raw=cell(title+(contact?' status':' check'))

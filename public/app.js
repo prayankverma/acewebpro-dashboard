@@ -21,7 +21,7 @@ groups=[
 networkGroup('TikTok')
 ].map(([title,s])=>[title,Object.fromEntries(s.split('|').map(f=>f.split(':')))]),
 labels=Object.assign({},...groups.map(x=>x[1])),contacts=Object.keys(groups[8][1]),
-options={scMap:['Success','Pending','Has errors','Could not fetch','Not submitted'],site:['Live','In Development','Under Review','Down / Issue','Offline'],ga:['Connected','Not Connected','Pending'],gsc:['Verified','Pending','Not Verified'],gmb:['Verified','Pending','Not Verified'],ssl:['Valid','Expired','Missing','Pending'],profile:['Active','Suspended','Closed','Duplicate'],...Object.fromEntries(nets.map(n=>[n+'_status',['Active','Pending','Missing','Suspended','N/A']]))},
+options={scMap:['Success','Pending','Has errors','Could not fetch','Not submitted'],site:['Live','In Development','Under Review','Down / Issue','Offline'],ga:['Connected','Not Connected','Pending'],gsc:['Verified','Pending','Not Verified'],gmb:['Verified','Pending','Not Verified'],ssl:['Valid','Expired','Missing','Pending'],profile:['Active','Suspended','Verification Pending','Closed','Duplicate'],...Object.fromEntries(nets.map(n=>[n+'_status',['Active','Pending','Missing','Suspended','N/A']]))},
 preview=!!window.samples,drawer=$('#drawer'),login=$('#login'),day=86400000,
 today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),
 date=t=>workspaceDate(t),

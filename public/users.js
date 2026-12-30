@@ -90,7 +90,7 @@ function teamTable(items){
  if(!items.length)return '<p class="pad" role="status">No users match these filters.</p>'
  return table(['User','Role','Status','Last login','Actions'],items.map(({u,i})=>{
   const self=u.level_name==='owner',active=!!+u.enabled,name=esc(u.display_name)
-  const initials=esc(u.display_name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())
+  const initials=profileImage(u.display_name,u.photo)
   const user='<div class="teamIdentity"><span data-tone="'+(self?'purple':['blue','green','amber'][i%3])+'">'+initials+'</span><div><b>'+name+'</b>'+(self?' <span class="teamBadge" data-tone="blue">You</span>':'')+'<div class="teamEmail"><span>'+esc(u.email)+'</span><button type="button" data-copy-email="'+i+'" title="Copy email" aria-label="Copy email for '+name+'">'+teamIcon('M9 9h12v12H9Z M15 6V3H3v12h3')+'</button></div></div></div>'
   const role='<span class="teamBadge" data-tone="'+(self?'purple':u.level_name==='editor'?'blue':'gray')+'">'+esc(u.level_name)+'</span>'
   const status='<span class="teamBadge" data-tone="'+(active?'green':'red')+'">&#9679; '+(active?'Active':'Disabled')+'</span>'
@@ -165,10 +165,19 @@ function editUser(i){
  const u=account.members[i],self=u.level_name==='owner'
  drawer.innerHTML=`<form class="people" data-op="editUser">
  <h2>${self?'Edit my account':'Edit user'}</h2>
+ <div class="photoEditor">
+ <div class="photoCircle" aria-hidden="true"></div>
+ <div><b>Profile picture</b><small>JPG, PNG or WebP up to 5 MB. Centered square crop.</small>
+ <input hidden type=file accept="image/jpeg,image/png,image/webp" aria-label="Profile picture">
+ <input type=hidden name=photo value="${esc(u.photo||'')}">
+ <button type=button data-upload-photo>Upload photo</button> <button type=button class=link data-clear-photo>Remove</button>
+ <small role=status></small></div></div>
  <input type=hidden name=original value="${esc(u.email)}">
  <input type=hidden name=version value="${Number(u.version_no)}">
  <label>Full name<input name=name required maxlength=100 value="${esc(u.display_name)}"></label>
  <label>Email address<input type=email name=email required maxlength=190 value="${esc(u.email)}"></label>
+ <div class="fields"><label>Mobile number<input type=tel name=phone maxlength=40 placeholder="Optional" value="${esc(u.phone||'')}"></label>
+ <label>Job title<input name=job_title maxlength=100 placeholder="Optional" value="${esc(u.job_title||'')}"></label></div>
  <div id=emailChange hidden>
  <p>${self?'Use this new email next time you sign in. Your password stays the same.':'This clears the previous password. The member must use email OTP or Forgot password at the new address.'}</p>
  <label>Confirm new email<input type=email name=confirmEmail autocomplete=off maxlength=190></label>
@@ -177,6 +186,7 @@ function editUser(i){
  ${self?'<input type=hidden name=role value=owner><p>Owner access is protected.</p>':'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label><p>Viewers can read and export all business records. Editors can also add and update them. Saving changes signs the member out.</p>'}
  ${btn('Cancel','close')} <button class=blue>Save changes</button></form>`
  const f=drawer.querySelector('form'),box=f.querySelector('#emailChange')
+ bindProfilePhoto(f,u)
  f.elements.role.value=u.level_name
  const refresh=()=>{
   const changed=f.elements.email.value.trim().toLowerCase()!==u.email.toLowerCase()
@@ -194,12 +204,11 @@ function renderProfileMenu(){
  menu.hidden=!account
  if(!account)return
  const {name,email,role}=account.me
- const initials=name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()
- const avatar='<b class="avatar" aria-hidden="true">'+esc(initials)+'</b>'
+ const avatar='<b class="avatar" aria-hidden="true">'+profileImage(name,account.me.photo)+'</b>'
  const title=esc(role.charAt(0).toUpperCase()+role.slice(1))
  menu.querySelector('summary').innerHTML=avatar+'<div>'+esc(name)+'<p>'+title+'</p></div>'+teamIcon('M6 9l6 6 6-6')
  const action=(id,path,label)=>'<button type="button" data-a="'+id+'">'+teamIcon(path)+label+'</button>'
- $('#profileCard').innerHTML='<div class="profileIdentity">'+avatar+'<div><strong>'+esc(name)+'</strong><small>'+esc(email)+'</small><b>'+title+'</b></div></div>'+
+ $('#profileCard').innerHTML='<div class="profileIdentity">'+avatar+'<div><strong>'+esc(name)+'</strong>'+(account.me.job_title?'<small>'+esc(account.me.job_title)+'</small>':'')+'<small>'+esc(email)+'</small><b>'+title+'</b></div></div>'+
   (isOwner()?action('myProfile','M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4',email?'Edit profile':'Set up profile'):'')+
   action('go:6','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z','Settings')+
   action('logout','M10 4H4v16h6M9 12h12m-5-5 5 5-5 5','Sign out')
@@ -220,3 +229,49 @@ document.addEventListener('focusin',e=>{
  const menu=$('#profileMenu')
  if(menu?.open&&!menu.contains(e.target))menu.open=false
 })
+
+function profileImage(name,photo){
+ if(photo)return '<img class="userPhoto" src="data:image/jpeg;base64,'+esc(photo)+'" alt="">'
+ return esc(name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())
+}
+function bindProfilePhoto(f,u){
+ const picker=f.querySelector('[type=file]'),photo=f.elements.photo
+ const upload=f.querySelector('[data-upload-photo]'),remove=f.querySelector('[data-clear-photo]')
+ const save=f.querySelector('button.blue'),status=f.querySelector('[role=status]')
+ function paint(){
+  f.querySelector('.photoCircle').innerHTML=profileImage(f.elements.namedItem('name').value||u.display_name,photo.value)
+  upload.textContent=photo.value?'Replace photo':'Upload photo'
+  remove.hidden=!photo.value
+ }
+ paint()
+ f.elements.namedItem('name').addEventListener('input',paint)
+ upload.onclick=()=>picker.click()
+ remove.onclick=()=>{photo.value='';status.textContent='';paint()}
+ picker.onchange=async()=>{
+  const file=picker.files[0]
+  picker.value=''
+  if(!file)return
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5242880){
+   status.textContent='Choose a JPG, PNG or WebP file up to 5 MB.'
+   return
+  }
+  save.disabled=upload.disabled=remove.disabled=true
+  status.textContent='Preparing photo...'
+  const src=new FileReader()
+  try{
+   const image=new Image()
+   image.src=await new Promise((resolve,reject)=>{src.onload=()=>resolve(src.result);src.onerror=reject;src.readAsDataURL(file)})
+   await image.decode()
+   const canvas=document.createElement('canvas'),size=Math.min(image.naturalWidth,image.naturalHeight)
+   canvas.width=canvas.height=160
+   const ctx=canvas.getContext('2d')
+   ctx.fillStyle='#fff'
+   ctx.fillRect(0,0,160,160)
+   ctx.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,160,160)
+   photo.value=canvas.toDataURL('image/jpeg',.85).split(',')[1]
+   paint()
+   status.textContent=''
+  }catch{status.textContent='Unable to read this image. Choose another photo.'}
+  finally{save.disabled=upload.disabled=remove.disabled=false}
+ }
+}

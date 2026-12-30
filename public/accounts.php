@@ -47,6 +47,24 @@ function limitAuth(PDO $p,string $key,int $max,int $ttl):void{
 function identity(PDO $p,string $email){
     return sqlRun($p,'SELECT * FROM ace_users WHERE email=?',[$email])->fetch(PDO::FETCH_ASSOC);
 }
+function profileSchema(PDO $p):void{
+    $p->exec("CREATE TABLE IF NOT EXISTS ace_user_profiles (email VARCHAR(190) PRIMARY KEY, phone VARCHAR(40) NOT NULL, job_title VARCHAR(100) NOT NULL, photo TEXT NOT NULL)");
+}
+function profileFields(array $b,array $existing):array{
+    $phone=trim((string)($b['phone']??$existing['phone']??''));
+    $job=trim((string)($b['job_title']??$existing['job_title']??''));
+    $photo=$b['photo']??$existing['photo']??'';
+    if(strlen($phone)>40||($phone!==''&&!preg_match('/^[+0-9(). #x-]+$/iD',$phone)))fail('Check the mobile number.');
+    if(strlen($job)>100)fail('Use a shorter job title.');
+    if(!is_string($photo)||strlen($photo)>60000)fail('Profile picture is too large.');
+    if($photo!==''){
+        $bytes=base64_decode($photo,true);
+        $info=$bytes!==false?@getimagesizefromstring($bytes):false;
+        if(!$info||$info[2]!==IMAGETYPE_JPEG||$info[0]!==160||$info[1]!==160)fail('Invalid profile picture.');
+        $photo=base64_encode($bytes);
+    }
+    return ['phone'=>$phone,'job_title'=>$job,'photo'=>$photo];
+}
 function memberInfo(array $u):array{
     return ['email'=>$u['email'],'name'=>$u['display_name'],'role'=>$u['level_name']];
 }
@@ -153,11 +171,20 @@ function authorize(PDO $p,string $op,array $b):array{
             if(!password_verify((string)($b['currentPassword']??''),$u['pass_hash']))fail('Check your owner password.');
             if(identity($p,$email))fail('This email is already registered.');
         }
-        if(!$changed&&$name===$target['display_name']&&$role===$target['level_name'])reply(['ok'=>true]);
+        profileSchema($p);
+        $existing=sqlRun($p,'SELECT phone,job_title,photo FROM ace_user_profiles WHERE email=?',[$old])->fetch(PDO::FETCH_ASSOC)?:['phone'=>'','job_title'=>'','photo'=>''];
+        $profile=profileFields($b,$existing);
+        if(!$changed&&$name===$target['display_name']&&$role===$target['level_name']&&$existing===$profile)reply(['ok'=>true]);
+        $p->beginTransaction();
         $version=random_int(100000,2000000000);
         $clear=$changed&&!$self?',pass_hash=NULL,last_login=0':'';
         $q=sqlRun($p,"UPDATE ace_users SET display_name=?,email=?,level_name=?,version_no=?,code_hash=NULL,deadline=0,tries=0 $clear WHERE email=? AND version_no=?",[$name,$email,$role,$version,$old,$target['version_no']]);
         if($q->rowCount()!==1)fail('Account changed. Refresh and try again.');
+        if($changed||$existing!==$profile){
+            sqlRun($p,'DELETE FROM ace_user_profiles WHERE email=?',[$old]);
+            sqlRun($p,'INSERT INTO ace_user_profiles(email,phone,job_title,photo) VALUES(?,?,?,?)',[$email,$profile['phone'],$profile['job_title'],$profile['photo']]);
+        }
+        $p->commit();
         if($self)signIn(identity($p,$email));
         reply(['ok'=>true]);
     }
@@ -203,6 +230,15 @@ function authorize(PDO $p,string $op,array $b):array{
         }
         reply(['ok'=>true]);
     }
-    $members=$admin?$p->query('SELECT email,display_name,level_name,enabled,last_login,version_no FROM ace_users ORDER BY display_name')->fetchAll(PDO::FETCH_ASSOC):[];
+    $members=[];
+    if(!in_array($op,['leadAlerts','leadList','leadBulk','leadMark','leadConnections','leadKey'],true)){
+        profileSchema($p);
+        $profiles=$admin?$p->query('SELECT email,phone,job_title,photo FROM ace_user_profiles')->fetchAll(PDO::FETCH_UNIQUE|PDO::FETCH_ASSOC):[];
+        if($admin){
+            $members=$p->query('SELECT email,display_name,level_name,enabled,last_login,version_no FROM ace_users ORDER BY display_name')->fetchAll(PDO::FETCH_ASSOC);
+            foreach($members as $i=>$member)$members[$i]+=$profiles[$member['email']]??[];
+        }
+        $me+=$admin?($profiles[$uid]??[]):(sqlRun($p,'SELECT job_title,photo FROM ace_user_profiles WHERE email=?',[$uid])->fetch(PDO::FETCH_ASSOC)?:[]);
+    }
     return compact('me','members','owner','mail');
 }

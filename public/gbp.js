@@ -147,7 +147,7 @@ function auditMatch(a,filter){
  if(filter==='due'||filter==='late')return a[filter]
  return a.states.includes(filter)
 }
-function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct,a.profile,a.verification]}
+function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct,a.profile]}
 function auditBadge(d){
  const name=d.name||'Business'
  const logo=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()
@@ -184,17 +184,17 @@ function auditCards(items,title,keys){
  }).join('')+'</div></section>'
 }
 function renderGBP(){
- const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v})=>[r.data.name,r.data.website,r.data.city,...v].join(' ').toLowerCase().includes(query))
+ const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v,a})=>[r.data.name,r.data.website,r.data.city,...v,a.verification].join(' ').toLowerCase().includes(query))
  const cards=auditCards(items,'Profile overview',['all','correct','missing','update','submitted','unchecked'])+
   auditCards(items,'Business profile status',['active','suspended','profilePending','closed','unrecorded'])
  const list=items.filter(x=>auditMatch(x.a,gbpFilter))
- activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete','Profile status','Verification'],list)
+ activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete','Profile status'],list)
  const choice=tableSize(),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size))
  num=Math.min(num,max)
  const body=list.slice((num-1)*size,num*size).map(({r,a,v})=>[
   '<div class="auCompany">'+auditBadge(r.data)+'<div><b>'+esc(r.data.name)+'</b>'+(a.late?'<small>Follow-up due</small>':a.due?'<small>Review due</small>':'')+'</div></div>',
   ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(fieldStates[a.states[i]]+' - '+value)+'">'+auditDot(a.states[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
-  auditMeter(a.pct),...[a.profile,a.verification].map(value=>'<span class="auPill au-'+auditColor(value)+'">'+esc(value)+'</span>'),btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'auAction au-'+auditCombinedColor(r.data))])
+  auditMeter(a.pct),'<span class="auPill au-'+auditColor(a.profile)+'">'+esc(a.profile)+'</span>',btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'auAction au-'+auditCombinedColor(r.data))])
  $('#panel').innerHTML=cards+'<section class="auTable">'+
  '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
  Object.entries(auditFilters).map(([k,title])=>'<option value="'+k+'" '+(k===gbpFilter?'selected':'')+'>'+(k==='all'?'All profiles':title)+'</option>').join('')+'</select>'+btn('Reorder','gridOrder')+(account?.me.role==='viewer'?'':btn('Import Excel','import'))+btn('Export Excel','export','blue')+'</div>'+

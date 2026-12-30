@@ -1441,3 +1441,23 @@ input:disabled, select:disabled, textarea:disabled { color: #000; -webkit-text-f
 #replyForm .mailTheme input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}
 .mailButtons button[aria-pressed=true]{background:#061a37;color:white}
 .mailPreview .setLine{flex-wrap:wrap;gap:8px}
+
+#profileMenu{position:relative;flex:none}
+#profileMenu .profile{display:flex;list-style:none;cursor:pointer;padding:6px;border-radius:9px}
+#profileMenu summary::-webkit-details-marker{display:none}
+#profileMenu summary:focus-visible{outline:2px solid #1556cf;outline-offset:2px}
+#profileMenu summary>div{max-width:155px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#profileMenu summary>svg{width:16px}
+#profileMenu[open] summary>svg{transform:rotate(180deg)}
+#profileCard{position:absolute;right:0;top:calc(100% + 10px);z-index:20;width:min(300px,92vw);background:white;border:1px solid var(--edge);border-radius:14px;box-shadow:0 12px 36px #061a3726;padding:6px;color:#061a37}
+.profileIdentity{display:flex;align-items:center;gap:12px;padding:13px 10px 16px;border-bottom:1px solid var(--edge);margin-bottom:4px;overflow-wrap:anywhere}
+.profileIdentity .avatar{width:42px;height:42px;flex:none}
+.profileIdentity small{display:block;color:black;margin:4px 0 7px;font-size:12px}
+.profileIdentity div>b{font-size:11px;background:#eaf1ff;color:#154da1;padding:3px 8px;border-radius:10px}
+#profileCard button{display:flex;align-items:center;gap:11px;width:100%;padding:12px;border:0;background:transparent;color:inherit;text-align:left}
+#profileCard button[data-a=logout]{border-top:1px solid var(--edge);border-radius:0;color:#b42335}
+#profileCard button:focus-visible{outline:2px solid #1556cf;outline-offset:-2px}
+@media(max-width:600px){#profileMenu .profile{gap:4px;padding:3px}}
+main>header:has(#profileMenu[open]){z-index:4}
+#profileMenu{margin:0}
+#profileCard .profileIdentity strong{display:block;height:auto;margin:0;padding:0;font-size:14px;line-height:1.4}

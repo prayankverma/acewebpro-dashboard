@@ -187,3 +187,36 @@ function editUser(i){
  drawer.showModal();drawer.scrollTop=0
 }
 
+
+function renderProfileMenu(){
+ const menu=$('#profileMenu')
+ menu.open=false
+ menu.hidden=!account
+ if(!account)return
+ const {name,email,role}=account.me
+ const initials=name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()
+ const avatar='<b class="avatar" aria-hidden="true">'+esc(initials)+'</b>'
+ const title=esc(role.charAt(0).toUpperCase()+role.slice(1))
+ menu.querySelector('summary').innerHTML=avatar+'<div>'+esc(name)+'<p>'+title+'</p></div>'+teamIcon('M6 9l6 6 6-6')
+ const action=(id,path,label)=>'<button type="button" data-a="'+id+'">'+teamIcon(path)+label+'</button>'
+ $('#profileCard').innerHTML='<div class="profileIdentity">'+avatar+'<div><strong>'+esc(name)+'</strong><small>'+esc(email)+'</small><b>'+title+'</b></div></div>'+
+  (isOwner()?action('myProfile','M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4',email?'Edit profile':'Set up profile'):'')+
+  action('go:6','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z','Settings')+
+  action('logout','M10 4H4v16h6M9 12h12m-5-5 5 5-5 5','Sign out')
+}
+document.addEventListener('click',e=>{
+ const menu=$('#profileMenu')
+ if(!menu?.open)return
+ if(!menu.contains(e.target)||e.target.closest('#profileCard button'))menu.open=false
+})
+document.addEventListener('keydown',e=>{
+ const menu=$('#profileMenu')
+ if(e.key==='Escape'&&menu?.open){
+  menu.open=false
+  menu.querySelector('summary').focus()
+ }
+})
+document.addEventListener('focusin',e=>{
+ const menu=$('#profileMenu')
+ if(menu?.open&&!menu.contains(e.target))menu.open=false
+})

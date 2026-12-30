@@ -179,7 +179,7 @@ function render(){
  $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').innerHTML=preview?'Preview mode':btn('Sign out','logout');
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
- if(account){const m=account.me;$('.profile').innerHTML='<b class=avatar>'+esc(m.name.slice(0,2).toUpperCase())+'</b><div>'+esc(m.name)+'<p>'+esc(m.role)+'</p></div>'}
+ renderProfileMenu()
  $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';startLeadAlerts();
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  $('#search').hidden=page===14
@@ -332,6 +332,13 @@ document.onclick=async e=>{
  case 'bizClear':query='';$('#search').value='';go(1);break;
  case 'gridSort':if(page===1)businessSort='custom';changeSort(+id);break;
  case 'auth':authEmail=login.querySelector('[name=email]')?.value||authEmail;signForm(id);break;
+ case 'myProfile':{
+  if(!isOwner())break
+  const i=account.members.findIndex(u=>u.email===account.me.email)
+  if(i>=0)editUser(i)
+  else go(10)
+  break
+ }
  case 'editUser':editUser(+id);break;
  case 'notice':messageForm(+id);break;
  case 'toggle':{

@@ -95,11 +95,11 @@ function reportData(items,sections){
   if(k==='website')return 'Business profile / Website URL'
   return labels[k]
  }
- const header=['Business',...fields.map(caption),...(domain?['Domains (name / status / expiry)']:[]),...(history?['Changed on','Changed by','Field','Previous value','New value']:[])]
+ const header=['Business',...fields.map(caption),...(domain?['Domains (name / status / registration / expiry)']:[]),...(history?['Changed on','Changed by','Field','Previous value','New value']:[])]
  const data=[header],reports=[]
  for(const r of items){
   const base=[r.data.name,...fields.map(k=>r.data[k]??'')]
-  if(domain)base.push(domainRows(r).filter(x=>x.name||x.state||x.end).map(x=>[x.name,x.state,x.end].map(v=>v||'-').join(' / ')).join('\n'))
+  if(domain)base.push(domainRows(r).filter(x=>x.name||x.state||x.end).map(x=>[x.name,x.state,x.registered,x.end].map(v=>v||'-').join(' / ')).join('\n'))
   const changes=history?r.log.filter(([k])=>Object.hasOwn(labels,k)||domainKey(k)||['domainStatus','manualDomain','companyLogo'].includes(k)).map(([k,a,b,t,actor])=>[date(t),activityAuthor(actor,t),domainLabel(k),a,b]):[]
   if(changes.length)for(const entry of changes)data.push([...base,...entry])
   else data.push(history?[...base,'','','','','']:base)

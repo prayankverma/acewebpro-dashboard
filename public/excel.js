@@ -24,7 +24,7 @@ function sectionWorkbook(grid){
   }
   if(page===7){
    const days=Math.round((Date.parse(item.end)-Date.parse(today()))/day)
-   values[4]=Number.isFinite(days)?(days<0?-days+' days overdue':days===0?'Today':days+' days'):''
+   values[5]=Number.isFinite(days)?(days<0?-days+' days overdue':days===0?'Today':days+' days'):''
   }
   if(page===11&&values[8]!=null)values[8]=values[8].toFixed(2)+'%'
   return pick(values)

@@ -46,6 +46,12 @@ table thead th{background:#061a37;color:#fff}
 #domainEntry p:empty{display:none}
 #domainEntry .row{justify-content:flex-end}
 #domainEntry .domainHint{font-size:13px;line-height:1.5}
+#domainEntry{width:min(610px,94vw)}
+#domainEntry .domainFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:16px;background:#f3f6fa;border-radius:10px;color:#061a37}
+#domainEntry .domainFacts span{display:block;font-weight:400;color:black;overflow-wrap:anywhere;margin-top:5px}
+#domainEntry .domainFacts [hidden]{display:none}
+#domainEntry :disabled{opacity:1;color:black;-webkit-text-fill-color:black;background:#f3f6fa}
+@media(max-width:520px){#domainEntry .domainFacts{grid-template-columns:1fr}}
 
 /* Businesses: logo directory */
 .portfolio article{background:#f0f5fc;color:#081433;padding:16px 20px}

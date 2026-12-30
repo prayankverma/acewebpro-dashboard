@@ -366,7 +366,22 @@ try {
         if (isset($rows[$l['business']]))
             $rows[$l['business']]['log'][] = [$l['fieldname'], $l['before_value'], $l['after_value'], (int) $l['stamp'], $l['changed_by'] ?? null];
     }
-    reply(['speed'=>psiState($rows),'gbp'=>gbpConfig(),'analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $account['me']['role'] === 'owner' ? portfolio($p) : ['domains' => []], 'account' => $account]);
+    $snapshot=portfolio($p);
+    if($account['me']['role']!=='owner'){
+        // Keep unmatched domains and account configuration private.
+        $linked=[];
+        foreach($rows as $business){
+            $data=$business['data'];
+            $url=trim(($data['manualDomain']??'')?:($data['url']??'')?:($data['website']??''));
+            $host=parse_url(preg_match('~^https?://~i',$url)?$url:'https://'.$url,PHP_URL_HOST);
+            if($host)$linked[preg_replace('/^www\./','',strtolower(rtrim($host,'.')))]=true;
+            foreach($data as $k=>$v){
+                if(preg_match('/^extraDomain[a-f0-9]{32}$/D',$k))$linked[explode(' | ',$v,2)[0]]=true;
+            }
+        }
+        $snapshot=['domains'=>array_values(array_filter($snapshot['domains'],static fn($item)=>isset($linked[$item['domain']])))];
+    }
+    reply(['speed'=>psiState($rows),'gbp'=>gbpConfig(),'analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $snapshot, 'account' => $account]);
 } catch (PortfolioError $e) {
     fail($e->getMessage());
 } catch (Throwable $e) {

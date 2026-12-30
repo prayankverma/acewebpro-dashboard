@@ -1,5 +1,10 @@
 <?php
 require __DIR__.'/portfolio.php';
+$details=domainDetails(['registered_at'=>'2020-02-29T12:00:00Z','updated_at'=>'2026-04-31',
+    'domain_contacts'=>['owner'=>'private'],'name_servers'=>['ns1'=>'ns.example.com','ns2'=>null],
+    'is_locked'=>false,'is_privacy_protected'=>true,'contact_verification'=>['email'=>['status'=>'verified']]]);
+if($details!==['registered'=>'2020-02-29','updated'=>'','servers'=>'ns.example.com','locked'=>false,
+    'privacy'=>true,'verification'=>'Email Verified']) throw new Exception('Domain detail mapping failed.');
 $rows=portfolioParse([
  ['type'=>'free_domain','domain'=>null],
  ['type'=>'domain','domain'=>'Example.COM','status'=>'active','expires_at'=>'2027-05-24T10:00:00Z'],

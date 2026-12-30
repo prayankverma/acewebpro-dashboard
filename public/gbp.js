@@ -97,6 +97,9 @@ const auditList=[
  ['logo','Business logo'],['cover','Cover photo'],['photos','Business photos'],['services','Services'],['social','Social links']
 ]
 const auditExtras=[['gEmail','Business email','email'],['city','City'],['state','State or province'],['postal','Postal code'],['country','Country'],['listing','Listing ID']]
+const auditAllFields=[...auditContacts,...auditList,...auditExtras]
+const auditHidden=new Set(['maps','gmb','logo','cover','social','listing'])
+const auditEditable=auditAllFields.filter(([k])=>!auditHidden.has(k))
 const auditStates={correct:'Correct',missing:'Missing',update:'Update required',submitted:'Submitted',unchecked:'Unchecked',na:'Not applicable'}
 const fieldStates={...auditStates,correct:'Live',update:'Pending'}
 const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',profilePending:'Verification Pending',suspended:'Suspended',unverified:'Not Verified',pending:'Pending verification check',verified:'Verified',unknown:'Verification Unknown',active:'Active',closed:'Closed',duplicate:'Duplicate',unrecorded:'Unknown',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
@@ -129,13 +132,14 @@ function auditStatus(d,review,[k,label,base]){
  return Object.hasOwn(auditStates,saved)?saved:'unchecked'
 }
 function auditSummary(d,review=auditParse(d.gAudit)){
- const states=[...auditContacts,...auditList,...auditExtras].map(f=>auditStatus(d,review,f))
- const active=states.filter(v=>v!=='na')
+ const states=auditAllFields.map(f=>auditStatus(d,review,f))
+ const visibleStates=states.filter((_,i)=>!auditHidden.has(auditAllFields[i][0]))
+ const active=visibleStates.filter(v=>v!=='na')
  const pct=active.length?Math.round(100*active.filter(v=>v==='correct').length/active.length):0
  const elapsed=v=>(Date.parse(today())-Date.parse(v))/86400000
  const due=!d.checkedDate||elapsed(d.checkedDate)>=30
- const late=Object.values(review).some(v=>v?.state==='submitted'&&elapsed(v.since)>=7)
- return {states,pct,due,late,profile:d.profile||'Unknown',verification:d.gmb||'Unknown'}
+ const late=auditEditable.map(([k])=>review[k]).some(v=>v?.state==='submitted'&&elapsed(v.since)>=7)
+ return {states,visibleStates,pct,due,late,profile:d.profile||'Unknown',verification:d.gmb||'Unknown'}
 }
 function auditMatch(a,filter){
  if(filter==='all')return true
@@ -145,7 +149,7 @@ function auditMatch(a,filter){
  if(Object.hasOwn(profiles,filter))return a.profile===profiles[filter]
  if(Object.hasOwn(checks,filter))return a.verification===checks[filter]
  if(filter==='due'||filter==='late')return a[filter]
- return a.states.includes(filter)
+ return a.visibleStates.includes(filter)
 }
 function gbpValues(r,a=auditSummary(r.data)){return [...auditContacts.map(([k])=>String(r.data[k]||'')),a.pct,a.profile]}
 function auditBadge(d){
@@ -193,7 +197,7 @@ function renderGBP(){
  num=Math.min(num,max)
  const body=list.slice((num-1)*size,num*size).map(({r,a,v})=>[
   '<div class="auCompany">'+auditBadge(r.data)+'<div><b>'+esc(r.data.name)+'</b>'+(a.late?'<small>Follow-up due</small>':a.due?'<small>Review due</small>':'')+'</div></div>',
-  ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(fieldStates[a.states[i]]+' - '+value)+'">'+auditDot(a.states[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
+  ...v.slice(0,4).map((value,i)=>'<div class="auValue" title="'+esc(fieldStates[a.visibleStates[i]]+' - '+value)+'">'+auditDot(a.visibleStates[i])+'<span>'+esc(value.replace(/^https?:\/\/(www\.)?/i,'')||'—')+'</span></div>'),
   auditMeter(a.pct),'<span class="auPill au-'+auditColor(a.profile)+'">'+esc(a.profile)+'</span>',btn(account?.me.role==='viewer'?'View':'Manage','audit:'+r.id,'auAction au-'+auditCombinedColor(r.data))])
  $('#panel').innerHTML=cards+'<section class="auTable">'+
  '<div class="auTools"><input type="search" aria-label="Search profiles" placeholder="Search businesses..." value="'+esc($('#search').value)+'"><select aria-label="Filter profiles">'+
@@ -211,7 +215,7 @@ function renderGBP(){
 const auditValueFields=auditList.slice(0,11).filter(([k])=>k!=='maps')
 function auditExport(list){
  return [['Company',...auditContacts.flatMap(([,title])=>[title,'Correct '+title,title+' status']),...auditList.map(x=>x[1]+' check'),'Completion','Last checked','Checked by','Maps URL',...auditValueFields.map(([,title])=>title),'Business ID','Revision','Profile status','Rating','Reviews'],
- ...list.map(({r,a})=>[r.data.name,...auditContacts.flatMap(([k,,base],i)=>[r.data[k]||'',auditTarget(r.data,k,base),auditStates[a.states[i]]]),
+ ...list.map(({r,a})=>[r.data.name,...auditContacts.flatMap(([k,,base],i)=>[r.data[k]||'',auditTarget(r.data,k,base),auditStates[a.visibleStates[i]]]),
  ...a.states.slice(4,4+auditList.length).map(s=>auditStates[s]),a.pct+'%',r.data.checkedDate||'',r.data.gCheckedBy||'',r.data.maps||'',...auditValueFields.map(([k])=>r.data[k]||''),r.id,r.rev,r.data.profile||'',r.data.rating||'',r.data.reviews||''])]
 }
 function auditActivity(key,value){
@@ -222,7 +226,7 @@ function auditActivity(key,value){
  return [...auditContacts,...auditList,...auditExtras].filter(([k])=>states[k]?.state).map(([k,title])=>title+' - '+auditStates[states[k].state]).join(', ')
 }
 function auditHistory(r){
- const fields=[...auditContacts,...auditList,...auditExtras]
+ const fields=auditAllFields
  const entries=[]
  for(const [index,entriesSource] of r.log.entries()){
   const [key,old,value,time,actor]=entriesSource
@@ -236,7 +240,7 @@ function auditHistory(r){
   }else{
    const field=fields.find(([k])=>key===k||key==='proposed_'+k)
    if(key==='profile')add('Profile status',old,value)
-   if(field&&old&&key===field[0]&&key!=='gmb'&&account?.me.role!=='viewer'){
+   if(field&&old&&key===field[0]&&!auditHidden.has(key)&&account?.me.role!=='viewer'){
     add(field[1],old,value)
     entries.push('<button type="button" class="link" data-reuse="'+index+'">Use previous '+esc(field[1].toLowerCase())+' as update</button>')
    }else if(field)add((key.startsWith('proposed_')?'Updated ':'')+field[1],old,value)
@@ -258,8 +262,8 @@ function openAudit(r){
  const dlg=document.createElement('dialog')
  dlg.id='profileAudit'
  dlg.setAttribute('aria-labelledby','auTitle')
- const fields=[...auditContacts,...auditList,...auditExtras]
- const stateSelect=([k,title])=>'<select aria-label="'+title+' status" data-state="'+k+'">'+Object.entries(k==='gmb'?auditStates:fieldStates).map(([s,label])=>'<option value="'+s+'">'+label+'</option>').join('')+'</select>'
+ const fields=auditEditable
+ const stateSelect=([k,title])=>'<select aria-label="'+title+' status" data-state="'+k+'">'+Object.entries(fieldStates).map(([s,label])=>'<option value="'+s+'">'+label+'</option>').join('')+'</select>'
  const input=(key,value,title)=>{
   const long=['gDescription','hours','holidayHours','areas','services','social','gAddress'].includes(key.replace(/^proposed_/,''))
   const attrs=' data-value="'+key+'" maxlength="1200"'
@@ -274,15 +278,20 @@ function openAudit(r){
    (!viewer&&original?'<button type="button" class="link" data-original="'+k+'">Use business details</button>':'')+
    '<button class="link" type="button" data-confirm="'+k+'" hidden>Mark live</button></section>'
  }
- const cards=auditContacts.map(renderField).join('')
- const checklist=[...auditList,...auditExtras].map(field=>field[0]==='gmb'?
-  '<section class="auField"><div class="auRow"><b>Verification status</b>'+stateSelect(field)+'</div><select aria-label="Verification value" data-value="gmb">'+choices(options.gmb,d.gmb,'Unknown')+'</select></section>':renderField(field)).join('')
+ const detailValue=k=>auditTarget(d,k)||d[k]||''
+ const detailRow=([k,title],state)=>{
+  const value=detailValue(k)
+  if(!value||state==='na')return ''
+  return '<section class="auField"><div class="auRow"><b>'+title+'</b><span class="auSelect '+state+'">'+fieldStates[state]+'</span></div>'+
+   '<div class="auRow auDetail"><span>'+esc(value)+'</span><button type="button" data-copy-detail="'+k+'" aria-label="Copy '+title+'">Copy</button></div></section>'
+ }
+ const checklist=fields.map(renderField).join('')
  dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
  '<div class="auIntro"><div class="auCompany">'+auditBadge(d)+'<div><h3>'+esc(d.name)+'</h3><a target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a></div></div>'+
  '<div class="auStatuses"><label>Business Profile Status<select data-profile-status>'+auditStatusOptions(d)+'</select></label></div>'+
  '<div class="auRow">Profile completion <b id="auPercent"></b></div><progress max="100" aria-label="Profile completion"></progress></div>'+
  '<div class="auTabs">'+['Contact details','Checklist','History'].map((title,i)=>'<button type="button" data-tabindex="'+i+'">'+title+'</button>').join('')+'</div>'+
- '<div class="auScroll"><div data-pane>'+cards+'</div><div data-pane>'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
+ '<div class="auScroll"><div data-pane class="auReadout"></div><div data-pane>'+checklist+'</div><div data-pane>'+auditHistory(r)+'</div></div>'+
  '<div class="auFoot"><div>Last checked: '+esc(d.checkedDate||'Never')+esc(d.gCheckedBy?' by '+d.gCheckedBy:'')+'</div>'+
  '<div role="alert"></div><div class="auRow"><button type="button" data-close>'+(viewer?'Close':'Cancel')+'</button>'+
  (viewer?'':'<button type="button" data-save class="blue">Save changes</button>')+'</div></div>'
@@ -305,10 +314,11 @@ function openAudit(r){
   find('progress').value=a.pct
   find('#auPercent').textContent=a.pct+'%'
   find('a').href=(d.maps&&url(d.maps))||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([d.gName||d.name,d.gAddress||d.address,d.city].filter(Boolean).join(' '))
+  find('.auReadout').innerHTML=fields.map((field,i)=>detailRow(field,a.visibleStates[i])).join('')||'<p>Add business details in Checklist.</p>'
   fields.forEach(([k,,base],i)=>{
    const select=find('[data-state="'+k+'"]')
-   select.value=a.states[i];select.className='auSelect '+a.states[i]
-   if(k!=='gmb')find('[data-confirm="'+k+'"]').hidden=viewer||!auditTarget(d,k,base)||['correct','na'].includes(a.states[i])
+   select.value=a.visibleStates[i];select.className='auSelect '+a.visibleStates[i]
+   if(k!=='gmb')find('[data-confirm="'+k+'"]').hidden=viewer||!auditTarget(d,k,base)||['correct','na'].includes(a.visibleStates[i])
   })
  }
  if(viewer)all('input,select,textarea').forEach(el=>el.disabled=true)
@@ -355,6 +365,7 @@ function openAudit(r){
   const data=button.dataset
   if('close' in data){dlg.close();return}
   if('tabindex' in data){showTab(+data.tabindex);return}
+  if(data.copyDetail)return copy(detailValue(data.copyDetail))
   if(data.copy){const value=auditTarget(d,data.copy,fields.find(x=>x[0]===data.copy)[2]);return value?copy(value):notify('No details to copy')}
   if(viewer||busy)return
   if(data.original){
@@ -370,17 +381,17 @@ function openAudit(r){
    const target=control('proposed_'+k)
    if(target.value&&target.value!==previous&&!confirm('Replace the pending update with the previous value?'))return
    d['proposed_'+k]=target.value=previous
-   setState(k,'update');showTab(auditContacts.some(f=>f[0]===k)?0:1)
+   setState(k,'update');showTab(1)
    refresh();target.focus();return
   }
   if(!('save' in data))return
-  for(const key of ['maps','booking','gWeb','proposed_gWeb','proposed_maps','proposed_booking']){
+  for(const key of ['booking','gWeb','proposed_gWeb','proposed_booking']){
    if(d[key]&&d[key]!==r.data[key]&&(!url(d[key])||/^(?!https?:)[a-z]+:/i.test(d[key]))){
-    showTab(key.endsWith('gWeb')?0:1);error.textContent='Enter a valid URL for '+(key==='maps'?'Google Maps':key==='booking'?'appointments':'the website')+'.';control(key).focus();return
+    showTab(1);error.textContent='Enter a valid URL for '+(key.endsWith('booking')?'appointments':'the website')+'.';control(key).focus();return
    }
   }
   const a=auditSummary(d,review)
-  fields.forEach(([k],i)=>setState(k,a.states[i]))
+  fields.forEach(([k],i)=>setState(k,a.visibleStates[i]))
   d.gAudit=JSON.stringify(review)
   d.checkedDate=today();d.gCheckedBy=account?.me.name||account?.me.email||'Preview'
   d.gReviewStamp=String(Date.now())

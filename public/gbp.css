@@ -98,3 +98,7 @@
 .auAction:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
 #profileAudit textarea{width:100%;resize:vertical;border:1px solid #c8d3e2;border-radius:7px;padding:9px;font:inherit;color:black}.auTarget textarea{padding-right:34px!important}.auField [data-original]{margin:8px 12px 0 0;font-size:13px}
+
+#profileAudit .auDetail>span{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#111}
+#profileAudit .auDetail button{flex:none;color:#1253c7}
+#profileAudit .auReadout .auSelect{border-radius:6px}

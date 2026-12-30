@@ -267,25 +267,22 @@ function openAudit(r){
  const input=(key,value,title)=>{
   const long=['gDescription','hours','holidayHours','areas','services','social','gAddress'].includes(key.replace(/^proposed_/,''))
   const attrs=' data-value="'+key+'" maxlength="1200"'
-  return '<label>'+title+(long?'<textarea rows="3"'+attrs+'>'+esc(value)+'</textarea>':'<input'+attrs+' value="'+esc(value)+'">')+'</label>'
+  return '<label>'+title+(long?'<textarea rows="2"'+attrs+'>'+esc(value)+'</textarea>':'<input'+attrs+' value="'+esc(value)+'">')+'</label>'
  }
  const copyIcon='<svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg>'
  const renderField=field=>{
   const [k,title,base]=field,target=auditTarget(d,k,base)
-  const original=d[base]||(base==='website'?d.url:'')
-  return '<section class="auField"><div class="auRow"><b>'+title+'</b>'+stateSelect(field)+'</div><div class="auPair">'+input(k,d[k],'Current on Google')+
+  return '<section class="auField"><div class="auRow"><b>'+title+'</b><button class="link" type="button" data-confirm="'+k+'" hidden>Mark live</button>'+stateSelect(field)+'</div><div class="auPair">'+input(k,d[k],'Current on Google')+
    '<div class="auTarget">'+input('proposed_'+k,target,'Updated details')+'<button type="button" data-copy="'+k+'" aria-label="Copy updated '+title+'">'+
-   ''+copyIcon+'</button></div></div>'+
-   (!viewer&&original?'<button type="button" class="link" data-original="'+k+'">Use business details</button>':'')+
-   '<button class="link" type="button" data-confirm="'+k+'" hidden>Mark live</button></section>'
+   copyIcon+'</button></div></div></section>'
  }
  const detailValue=k=>auditTarget(d,k)||d[k]||''
  const detailRow=([k,title],state)=>{
   const value=detailValue(k)
-  if(!value||state==='na')return ''
-  return '<section class="auDetail"><div><b>'+title+'</b><div class="auText">'+esc(value)+'</div></div>'+
+  const display=value?esc(value):'<span class="auEmpty">'+(state==='na'?'&mdash;':'Not entered')+'</span>'
+  return '<section class="auDetail"><div><b>'+title+'</b><div class="auText">'+display+'</div></div>'+
    '<span class="auSelect '+state+'">'+fieldStates[state]+'</span>'+
-   '<button type="button" data-copy-detail="'+k+'" title="Copy '+title+'" aria-label="Copy '+title+'">'+copyIcon+'</button></section>'
+   (value?'<button type="button" data-copy-detail="'+k+'" title="Copy '+title+'" aria-label="Copy '+title+'">'+copyIcon+'</button>':'')+'</section>'
  }
  const checklist=fields.map(renderField).join('')
  dlg.innerHTML='<header class="auRow"><h2 id="auTitle">'+(viewer?'View':'Manage')+' Profile</h2><button type="button" aria-label="Close" data-close>&times;</button></header>'+
@@ -316,11 +313,12 @@ function openAudit(r){
   find('progress').value=a.pct
   find('#auPercent').textContent=a.pct+'%'
   find('a').href=(d.maps&&url(d.maps))||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([d.gName||d.name,d.gAddress||d.address,d.city].filter(Boolean).join(' '))
-  find('.auReadout').innerHTML=fields.map((field,i)=>detailRow(field,a.visibleStates[i])).join('')||'<p>Add business details in Checklist.</p>'
+  find('.auReadout').innerHTML=fields.map((field,i)=>detailRow(field,a.visibleStates[i])).join('')
   fields.forEach(([k,,base],i)=>{
    const select=find('[data-state="'+k+'"]')
    select.value=a.visibleStates[i];select.className='auSelect '+a.visibleStates[i]
-   if(k!=='gmb')find('[data-confirm="'+k+'"]').hidden=viewer||!auditTarget(d,k,base)||['correct','na'].includes(a.visibleStates[i])
+   find('[data-copy="'+k+'"]').hidden=!auditTarget(d,k,base)
+   find('[data-confirm="'+k+'"]').hidden=viewer||!auditTarget(d,k,base)||['correct','na'].includes(a.visibleStates[i])
   })
  }
  if(viewer)all('input,select,textarea').forEach(el=>el.disabled=true)
@@ -370,13 +368,6 @@ function openAudit(r){
   if(data.copyDetail)return copy(detailValue(data.copyDetail))
   if(data.copy){const value=auditTarget(d,data.copy,fields.find(x=>x[0]===data.copy)[2]);return value?copy(value):notify('No details to copy')}
   if(viewer||busy)return
-  if(data.original){
-   const k=data.original,base=fields.find(f=>f[0]===k)[2]
-   const value=d[base]||(base==='website'?d.url:'')
-   if(control('proposed_'+k).value&&!confirm('Replace the pending update with the business record?'))return
-   d['proposed_'+k]=control('proposed_'+k).value=value
-   setState(k,'update');refresh();return
-  }
   if(data.confirm){markLive(fields.find(x=>x[0]===data.confirm));return}
   if('reuse' in data){
    const [k,previous]=r.log[Number(data.reuse)]

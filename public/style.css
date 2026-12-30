@@ -1471,3 +1471,11 @@ main>header:has(#profileMenu[open]){z-index:4}
 .photoEditor small:empty,.photoEditor [hidden]{display:none}
 #drawer .photoEditor button{margin-top:10px}
 @media(max-width:460px){.photoEditor{align-items:flex-start;padding:12px;gap:10px}.photoCircle{width:56px;height:56px}}
+#profileCard .profileIdentity small:last-of-type,
+#panel .teamIdentity .teamEmail>span,
+#drawer form.people input[type=email],
+.peopleGrid form.people input[type=email]{
+    font-size:12px;
+    font-weight:400;
+    letter-spacing:normal;
+}

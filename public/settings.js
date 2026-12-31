@@ -8,7 +8,7 @@ function clearReports(){
  reportOwner=''
 }
 function renderSettings(){
- const owner=isOwner()
+ const owner=canManageWorkspace()
  const identity=account?.me.email||'preview'
  if(reportOwner!==identity){clearReports();reportOwner=identity}
  const sections=new Map([
@@ -31,7 +31,7 @@ function renderSettings(){
   if(setup){
    setup.disabled=true
    accountRequest('leadConnections').then(result=>{
-    if(setup.isConnected&&isOwner())leadSetup(result.connected)
+    if(setup.isConnected&&canManageWorkspace())leadSetup(result.connected)
    }).catch(err=>notify(err.message)).finally(()=>setup.disabled=false)
    return
   }
@@ -163,7 +163,7 @@ function workspacePrefs(){
 function dataManagement(){
  return reportControls()+
  (account?.me.role==='viewer'?'':'<section class="setCard"><h2>Import businesses</h2><p>Use the complete Excel template for imports. Leave ID and revision blank for new businesses. Existing rows update matching records. Custom reports cannot be imported.</p><div class="setButtons"><button data-report="template">Download Excel template</button>'+btn('Import Excel','import','blue')+'</div></section>')+
- (isOwner()?'<section class="setCard"><h2>Business backups</h2><p>Keep up to four snapshots of business records and logos in this database. Weekly backups run on the next owner visit when due. Accounts, leads and activity logs are excluded.</p><div id="setBackups">Loading backups…</div></section>':'')
+ (canManageWorkspace()?'<section class="setCard"><h2>Business backups</h2><p>Keep up to four snapshots of business records and logos in this database. Weekly backups run on the next owner visit when due. Accounts, leads and activity logs are excluded.</p><div id="setBackups">Loading backups…</div></section>':'')
 }
 function workspaceDate(t){
  const opts={dateStyle:pref.dateFormat?'short':'medium',timeStyle:'short'}
@@ -198,7 +198,7 @@ function integrationSettings(){
 }
 let snapshotBusy=false
 async function businessSnapshots(action='status',id=''){
- if(!isOwner()||preview||snapshotBusy)return
+ if(!canManageWorkspace()||preview||snapshotBusy)return
  snapshotBusy=true
  try{
   if(action==='restore'){

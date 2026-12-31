@@ -1,6 +1,6 @@
 'use strict'
 let speedState={},speedBusy=false,speedCurrent='',speedMessage=''
-const speedCanRun=()=>!preview&&['owner','editor'].includes(account?.me?.role)
+const speedCanRun=()=>!preview&&['owner','admin','editor'].includes(account?.me?.role)
 const speedItem=r=>speedState.items?.[r.id]||{}
 const speedDevices=['mobile','desktop']
 const speedPick={sort:'default',status:'all'}

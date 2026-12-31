@@ -123,7 +123,7 @@ function leadToolbar(){
  '<div id="ldBulk" class="ldActions" hidden><strong></strong><button data-do="clear">Clear selection</button><button data-do="important">☆ Mark important</button><button data-do="spam">Mark spam</button><button data-do="inbox">Move to inbox</button><button data-do="trash">Delete selected</button><button data-do="restore">Restore selected</button></div>'
 }
 async function renderLeads(){
- if(!isOwner())return
+ if(!canManageWorkspace())return
  const panel=$('#panel'),request=++leadRequest
  if(!panel.querySelector('.ldPage')){
   panel.innerHTML='<div class="ldPage"><div class="ldTop"><button id="ldRefresh">↻ Refresh</button><button id="ldExport" disabled>Export Excel</button></div>'+
@@ -326,21 +326,21 @@ function leadSetup(connected){
 
 const leadAlertsState={key:'',seen:0,latest:0,pending:false}
 function startLeadAlerts(){
- if(preview||!isOwner())return
+ if(preview||!canManageWorkspace())return
  const key='aceLeadSeen:'+account.me.email
  if(leadAlertsState.key===key)return
  Object.assign(leadAlertsState,{key,seen:0,latest:0})
  checkLeadAlerts()
 }
 async function checkLeadAlerts(){
- if(preview||!isOwner()||document.hidden||leadAlertsState.pending||!leadAlertsState.key)return
+ if(preview||!canManageWorkspace()||document.hidden||leadAlertsState.pending||!leadAlertsState.key)return
  const {key}=leadAlertsState
  leadAlertsState.pending=true
  try{
   try{leadAlertsState.seen=Math.max(leadAlertsState.seen,Number(localStorage.getItem(key))||0)}catch{}
   const after=leadAlertsState.seen
   const data=await accountRequest('leadAlerts',{after})
-  if(!isOwner()||key!==leadAlertsState.key||after!==leadAlertsState.seen)return
+  if(!canManageWorkspace()||key!==leadAlertsState.key||after!==leadAlertsState.seen)return
   if(!Number.isInteger(data.count)||!Number.isInteger(data.latest))throw Error('Invalid notification response')
   const fresh=data.latest>Math.max(after,leadAlertsState.latest)
   leadAlertsState.latest=data.latest

@@ -1,5 +1,9 @@
 let account=null, authEmail='',authState={},authWait=false
 const isOwner=()=>account?.me.role==='owner'
+const canManageWorkspace=()=>['owner','admin','editor'].includes(account?.me.role)
+const canViewUsers=()=>isOwner()||account?.me.role==='admin'
+const accessField='<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option><option value=admin>Admin</option></select></label>'
+const accessHelp='<p>Viewer can read and export business records. Editor has full workspace access except Users. Admin also has read-only access to Users.</p>'
 async function accountRequest(op,fields={}){
  const r=await fetch('index.php?api',{method:'POST',headers:{'X-Ace':'1','Content-Type':'application/json'},body:JSON.stringify({op,...fields})})
  if(!r.ok)throw Error('Server error '+r.status)
@@ -47,41 +51,28 @@ function newPass(){return '<label>New password<input type=password name=newPassw
 
 const accountForm=(op,title,content,action)=>`<form class="people" data-op="${op}"><h2>${title}</h2>${content}<button class=blue>${action}</button></form>`
 function smtpSettings(){
- if(!isOwner()||!account.owner)return ""
+ if(!canManageWorkspace()||!account.owner)return ""
  const {mail,me}=account
  return accountForm('smtp','Notification email (SMTP)','<p>notification@workspace.acewebpro.com · SMTP over TLS, port 465</p><p>'+(mail?'Configured. Replace only when rotating the mailbox password.':'Connect the mailbox to enable OTP, account recovery and notifications.')+'</p><label>Mailbox password<input name=secret type=password autocomplete=new-password required></label><p>A test email will be sent to '+esc(me.email)+' before saving.</p>','Send test and save')
 }
-function moduleAccessFields(ids=null){
- const limited=Array.isArray(ids)
- const choices=[0,1,2,13,11,12,3,4,7,9,6].map(id=>
-  '<label><input type="checkbox" name="modules" value="'+id+'" '+(limited&&ids.includes(String(id))?'checked':'')+'>'+esc(pages[id])+'</label>').join('')
- return '<label>Module access<select name="scope"><option value="all">All member modules</option><option value="selected" '+(limited?'selected':'')+'>Selected modules only</option></select></label>'+
-  '<div class="moduleScope" '+(limited?'':'hidden')+'><small>Choose at least one module. Business names, logos and website addresses appear where needed across trackers. Activity shows changes from selected modules.</small>'+choices+'</div>'
-}
-function canAccess(page){
- const ids=account?.me.modules
- return !Array.isArray(ids)||ids.includes(String(page))
-}
-document.addEventListener('change',e=>{
- if(e.target.matches('form.people select[name=scope]'))e.target.form.querySelector('.moduleScope').hidden=e.target.value!=='selected'
-})
 function usersPage(){
+ if(!canViewUsers())return ''
  const {members,owner,mail}=account
  const fields='<label>Full name<input name=name maxlength=100 required></label><label>Email address<input name=email type=email maxlength=190 required></label>'
  if(!owner)return accountForm('claim','Register your administrator account','<p>Choose your email carefully. It will receive reset codes. Your current admin password will stop working once saved.</p><div class=fields>'+fields+'<label>Current admin password<input type=password name=password required autocomplete=current-password></label>'+newPass()+'</div>','Register owner')
- $('#add').hidden=!mail
+ $('#add').hidden=!isOwner()||!mail
  $('#cards').innerHTML=teamStats(members)
- return '<section class="teamPanel">'+(mail?'':'<div class=pad>Connect the notification mailbox in '+btn('Settings','go:6','link')+' to add users.</div>')+
+ return '<section class="teamPanel">'+(mail||!isOwner()?'':'<div class=pad>Connect the notification mailbox in '+btn('Settings','go:6','link')+' to add users.</div>')+
  '<div class="teamTools"><h2 id="teamCount">Team members ('+members.length+')</h2>'+
  '<input type="search" id="teamQuery" placeholder="Search name or email" aria-label="Search name or email">'+
- '<select id="teamRole" aria-label="Filter by role"><option value="">All roles</option><option value="owner">Owner</option><option value="editor">Editor</option><option value="viewer">Viewer</option></select>'+
+ '<select id="teamRole" aria-label="Filter by role"><option value="">All roles</option><option value="owner">Owner</option><option value="admin">Admin</option><option value="editor">Editor</option><option value="viewer">Viewer</option></select>'+
  '<select id="teamStatus" aria-label="Filter by status"><option value="">All statuses</option><option value="active">Active</option><option value="disabled">Disabled</option><option value="never">Never logged in</option></select></div>'+
  '<div id="teamResults">'+teamTable(members.map((u,i)=>({u,i})))+'</div></section>'
 }
 function addTeamUser(){
  if(!isOwner()||!account.owner||!account.mail)return
  const fields='<label>Full name<input name=name maxlength=100 required></label><label>Email address<input name=email type=email maxlength=190 required></label>'
- const add=accountForm('addUser','Add user','<p>Members can view and export data in allowed modules. Editors can also update them. Only you can delete records and manage access.</p><div class=fields>'+fields+'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label></div>'+moduleAccessFields()+'<p>Users sign in by email OTP or set their first password using Forgot password. Adding a user sends no email.</p>','Add user')
+ const add=accountForm('addUser','Add user',accessHelp+'<div class=fields>'+fields+accessField+'</div><p>Users sign in by email OTP or set their first password using Forgot password. Adding a user sends no email.</p>','Add user')
  drawer.innerHTML='<header><h2>New team member</h2><span></span>'+btn('&times;','close')+'</header>'+add
  drawer.showModal()
  drawer.scrollTop=0
@@ -102,17 +93,16 @@ function teamStats(members){
 }
 function teamTable(items){
  if(!items.length)return '<p class="pad" role="status">No users match these filters.</p>'
- return table(['User','Role','Module access','Status','Last login','Actions'],items.map(({u,i})=>{
+ return table(['User','Role','Status','Last login',...(isOwner()?['Actions']:[])],items.map(({u,i})=>{
   const self=u.level_name==='owner',active=!!+u.enabled,name=esc(u.display_name)
   const initials=profileImage(u.display_name,u.photo)
-  const user='<div class="teamIdentity"><span data-tone="'+(self?'purple':['blue','green','amber'][i%3])+'">'+initials+'</span><div><b>'+name+'</b>'+(self?' <span class="teamBadge" data-tone="blue">You</span>':'')+'<div class="teamEmail"><span>'+esc(u.email)+'</span><button type="button" data-copy-email="'+i+'" title="Copy email" aria-label="Copy email for '+name+'">'+teamIcon('M9 9h12v12H9Z M15 6V3H3v12h3')+'</button></div></div></div>'
+  const user='<div class="teamIdentity"><span data-tone="'+(self?'purple':['blue','green','amber'][i%3])+'">'+initials+'</span><div><b>'+name+'</b>'+(self&&isOwner()?' <span class="teamBadge" data-tone="blue">You</span>':'')+'<div class="teamEmail"><span>'+esc(u.email)+'</span><button type="button" data-copy-email="'+i+'" title="Copy email" aria-label="Copy email for '+name+'">'+teamIcon('M9 9h12v12H9Z M15 6V3H3v12h3')+'</button></div></div></div>'
   const role='<span class="teamBadge" data-tone="'+(self?'purple':u.level_name==='editor'?'blue':'gray')+'">'+esc(u.level_name)+'</span>'
   const status='<span class="teamBadge" data-tone="'+(active?'green':'red')+'">&#9679; '+(active?'Active':'Disabled')+'</span>'
+  if(!isOwner())return [user,role,status,+u.last_login?date(u.last_login*1000):'Never logged in']
   const edit='<button type="button" aria-label="Edit '+name+'" data-a="editUser:'+i+'">'+teamIcon('M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4')+'</button>'
   const more=self?'':'<button type="button" aria-label="Actions for '+name+'" popovertarget="teamMenu'+i+'">&#8226;&#8226;&#8226;</button><div popover id="teamMenu'+i+'" class="teamMenu">'+(active?btn('Notify','notice:'+i):'')+btn(active?'Disable':'Enable','toggle:'+i)+'</div>'
-  const scope=Array.isArray(u.modules)?u.modules.length+' selected':'All modules'
-  const access=self?scope:'<button type="button" class="link" data-access-user="'+i+'" aria-label="Manage module access for '+name+'">'+scope+'</button>'
-  return [user,role,access,status,+u.last_login?date(u.last_login*1000):'Never logged in','<div class="teamActions">'+edit+more+'</div>']
+  return [user,role,status,+u.last_login?date(u.last_login*1000):'Never logged in','<div class="teamActions">'+edit+more+'</div>']
  }))
 }
 function filterTeam(){
@@ -126,14 +116,8 @@ function filterTeam(){
 document.addEventListener('input',e=>{if(e.target.id==='teamQuery')filterTeam()})
 document.addEventListener('change',e=>{if(['teamRole','teamStatus'].includes(e.target.id))filterTeam()})
 document.addEventListener('click',e=>{
- const access=e.target.closest('[data-access-user]')
- if(access&&isOwner()){
-  editUser(Number(access.dataset.accessUser))
-  drawer.querySelector('[name=scope]').focus()
-  return
- }
  const emailButton=e.target.closest('.teamEmail [data-copy-email]')
- if(emailButton&&isOwner())return copy(account.members[+emailButton.dataset.copyEmail].email)
+ if(emailButton&&canViewUsers())return copy(account.members[+emailButton.dataset.copyEmail].email)
  const button=e.target.closest('.teamActions [popovertarget]')
  if(button){
   const menu=button.popoverTargetElement,rect=button.getBoundingClientRect()
@@ -143,6 +127,7 @@ document.addEventListener('click',e=>{
  e.target.closest('.teamMenu button')?.parentElement.hidePopover()
 })
 function messageForm(i){
+ if(!isOwner())return
  const u=account.members[i]
  drawer.innerHTML='<form class=people data-op=notifyUser><h2>Send notification</h2><label>To<input type=email readonly name=email value="'+esc(u.email)+'"></label><label>Message<textarea name=message rows=8 required maxlength=3500>Sign in at https://workspace.acewebpro.com/ with this email. Choose email OTP or use Forgot password to create a password.</textarea></label>'+btn('Cancel','close')+' <button class=blue>Send email</button></form>'
  drawer.showModal()
@@ -152,18 +137,7 @@ document.addEventListener('submit',async e=>{
  if(!mode&&!op)return
  e.preventDefault()
  if(authWait)return
- const formData=new FormData(f)
- const fields=Object.fromEntries(formData)
- if(fields.scope==='selected'){
-  fields.modules=formData.getAll('modules')
-  if(!fields.modules.length){
-   const first=f.querySelector('[name=modules]')
-   first.setCustomValidity('Choose at least one module.')
-   first.reportValidity()
-   first.setCustomValidity('')
-   return
-  }
- }else delete fields.modules
+ const fields=Object.fromEntries(new FormData(f))
  const msg=t=>{if(!mode)return notify(t);const box=f.querySelector('[role=status]');box.className='signError';box.textContent=t}
  if(fields.newPassword&&fields.newPassword!==fields.repeat)return msg('Passwords do not match.')
  delete fields.repeat
@@ -195,6 +169,7 @@ document.addEventListener('submit',async e=>{
  }catch(err){msg(err.message)}finally{authWait=false;if(submit)submit.textContent=caption;f.querySelectorAll('button').forEach(b=>b.disabled=false)}
 })
 function editUser(i){
+ if(!isOwner())return
  const u=account.members[i],self=u.level_name==='owner'
  drawer.innerHTML=`<form class="people" data-op="editUser">
  <h2>${self?'Edit my account':'Edit user'}</h2>
@@ -216,7 +191,7 @@ function editUser(i){
  <label>Confirm new email<input type=email name=confirmEmail autocomplete=off maxlength=190></label>
  <label>Your owner password<input type=password name=currentPassword autocomplete=current-password></label>
  </div>
- ${self?'<input type=hidden name=role value=owner><p>Owner access is protected.</p>':'<label>Access<select name=role><option value=viewer>Viewer</option><option value=editor>Editor</option></select></label>'+moduleAccessFields(u.modules)+'<p>Viewers can read and export data in allowed modules. Editors can also update them. Saving changes signs the member out.</p>'}
+ ${self?'<input type=hidden name=role value=owner><p>Owner access is protected.</p>':accessField+accessHelp+'<p>Saving changes signs the member out.</p>'}
  ${btn('Cancel','close')} <button class=blue>Save changes</button></form>`
  const f=drawer.querySelector('form'),box=f.querySelector('#emailChange')
  bindProfilePhoto(f,u)
@@ -243,7 +218,7 @@ function renderProfileMenu(){
  const action=(id,path,label)=>'<button type="button" data-a="'+id+'">'+teamIcon(path)+label+'</button>'
  $('#profileCard').innerHTML='<div class="profileIdentity">'+avatar+'<div><strong>'+esc(name)+'</strong>'+(account.me.job_title?'<small>'+esc(account.me.job_title)+'</small>':'')+'<small>'+esc(email)+'</small><b>'+title+'</b></div></div>'+
   (isOwner()?action('myProfile','M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4',email?'Edit profile':'Set up profile'):'')+
-  (canAccess(6)?action('go:6','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z','Settings'):'')+
+  action('go:6','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z','Settings')+
   action('logout','M10 4H4v16h6M9 12h12m-5-5 5 5-5 5','Sign out')
 }
 document.addEventListener('click',e=>{

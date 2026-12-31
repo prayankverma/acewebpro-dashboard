@@ -30,7 +30,7 @@ function scOverview(){
  }).join('')
  const title=scFilter==='review'?'Websites to review':scFilter==='all'?'All websites':names[scFilter]
  return '<section class="scBox scVerify"><div class="scTitle"><h2>Website verification</h2>'+
- (isOwner()&&scStatus.configured?(scBusy?'Syncing…':btn('Sync now','scSync','blue')):'')+
+ (canManageWorkspace()&&scStatus.configured?(scBusy?'Syncing…':btn('Sync now','scSync','blue')):'')+
  '</div><div class="scSplit"><div class="scCounts">'+counters+'</div><div><div class="scTitle"><h3>'+title+'</h3>'+
  (scFilter==='review'?btn('View all '+rows.length,'scReview:all','link'):btn('Needs review','scReview:review','link'))+
  '</div><div class="scList">'+(review||'<p>No websites in this group.</p>')+'</div></div></div></section>'

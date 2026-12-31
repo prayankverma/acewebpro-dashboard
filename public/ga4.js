@@ -9,7 +9,7 @@ function applyGAStatus(){
  }
 }
 async function syncGA(force=false){
- if(preview||gaBusy||!isOwner()||!gaStatus.configured)return
+ if(preview||gaBusy||!canManageWorkspace()||!gaStatus.configured)return
  if(!force&&Date.now()/1000-(gaStatus.checked||0)<86400)return
  gaBusy=true
  gaError=''
@@ -76,7 +76,7 @@ function renderGA(){
   return btn('<i>'+symbol+'</i><span><b>'+count+'</b>'+name+'</span>','gaFilter:'+key,'scCount '+key+(gaPick.filter===key?' chosen':''))
  }).join('')
  const list=matching.filter(({r,item})=>(!gaPick.company||r.id===gaPick.company)&&(gaPick.filter==='all'||gaGroup(item)===gaPick.filter))
- const owner=isOwner()&&!preview
+ const owner=canManageWorkspace()&&!preview
  const actions=gaBusy?'Syncing.':owner&&info.configured?btn('Sync now','gaSync','blue'):''
  const note=info.configured?'Last API check · '+(info.checked?esc(date(info.checked*1000)):'Never'):'Google Analytics is not connected.'
  const overview='<section class="scBox scVerify"><div class="scTitle"><h2>GA4 website coverage</h2>'+actions+'</div><div class="scSplit"><div class="scCounts">'+counters+'</div><div><h3>Websites to review</h3><div class="scList">'+

@@ -1273,7 +1273,7 @@ th {
 }
 
 body[data-role=viewer] :is([data-a=save], [data-a=import], [data-a=ack]),
-body:not([data-role=owner]) [data-a^="delete:"] {
+body[data-role=viewer] [data-a^="delete:"] {
     display: none
 }
 
@@ -1479,8 +1479,3 @@ main>header:has(#profileMenu[open]){z-index:4}
     font-weight:400;
     letter-spacing:normal;
 }
-
-#drawer .moduleScope{max-height:245px;overflow:auto;border-block:1px solid #dae2ee;padding:8px 0}
-#drawer .moduleScope[hidden]{display:none}
-#drawer .moduleScope label{display:flex;align-items:center;gap:9px;margin:0;padding:6px 0;font-weight:500}
-#drawer .moduleScope input[type=checkbox]{width:16px;height:16px;min-height:0;flex:none;margin:0;accent-color:#164ec7}

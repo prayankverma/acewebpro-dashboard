@@ -102,7 +102,7 @@ const auditHidden=new Set(['maps','gmb','logo','cover','social','listing'])
 const auditEditable=auditAllFields.filter(([k])=>!auditHidden.has(k))
 const auditStates={correct:'Correct',missing:'Missing',update:'Update required',submitted:'Submitted',unchecked:'Unchecked',na:'Not applicable'}
 const fieldStates={...auditStates,correct:'Live',update:'Pending'}
-const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',profilePending:'Verification Pending',suspended:'Suspended',unverified:'Not Verified',pending:'Pending verification check',verified:'Verified',unknown:'Verification Unknown',active:'Active',closed:'Closed',duplicate:'Duplicate',unrecorded:'Unknown',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
+const auditFilters={all:'Total Profiles',correct:'Up to Date',missing:'Missing Details',update:'Update Required',submitted:'Submitted',profilePending:'Verification Pending',suspended:'Suspended',unverified:'Not Verified',pending:'Pending verification check',verified:'Verified',unknown:'Verification Unknown',active:'Active',closed:'Closed',duplicate:'Duplicate',unrecorded:'Not Checked',unchecked:'Unchecked',due:'Review due',late:'Submitted 7+ days ago'}
 function auditParse(raw){
  try{return JSON.parse(raw||'{}')||{}}catch{return {}}
 }
@@ -176,8 +176,9 @@ const auditIcons={
  unknown:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 3v.2'
 }
 function auditColor(value){
+ if(value==='Closed'||value==='closed')return 'closed'
  if(['Verified','Active','active','correct','verified'].includes(value))return 'green'
- if(['Suspended','Not Verified','Closed','closed','suspended','unverified','missing'].includes(value))return 'red'
+ if(['Suspended','Not Verified','suspended','unverified','missing'].includes(value))return 'red'
  if(['Pending','Verification Pending','profilePending','Duplicate','pending','update'].includes(value))return 'amber'
  return ['all','submitted'].includes(value)?'blue':'neutral'
 }
@@ -189,8 +190,7 @@ function auditCards(items,title,keys){
 }
 function renderGBP(){
  const items=rows.map(r=>{const a=auditSummary(r.data);return {r,a,v:gbpValues(r,a)}}).filter(({r,v,a})=>[r.data.name,r.data.website,r.data.city,...v,a.verification].join(' ').toLowerCase().includes(query))
- const cards=auditCards(items,'Profile overview',['all','correct','missing','update','submitted','unchecked'])+
-  auditCards(items,'Business profile status',['active','suspended','profilePending','closed','unrecorded'])
+ const cards=auditCards(items,'Business profile status',['all','active','profilePending','suspended','closed','unrecorded'])
  const list=items.filter(x=>auditMatch(x.a,gbpFilter))
  activeGrid=gridLayout(['Phone','Web','Address','Hours','Complete','Profile status'],list)
  const choice=tableSize(),size=choice==='all'?Math.max(1,list.length):choice,max=Math.max(1,Math.ceil(list.length/size))

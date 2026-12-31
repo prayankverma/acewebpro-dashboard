@@ -193,6 +193,9 @@ try {
     }
     $p = db();
     $account = authorize($p, $op, $b);
+    $modules=$account['me']['modules']??null;
+    if($op==='gbpRead'&&!moduleAllowed($modules,4))fail('GMB access required.');
+    if($op==='pageSpeed'&&!moduleAllowed($modules,13))fail('PageSpeed access required.');
     if ($op==='businessBackup') {
         if ($account['me']['role']!=='owner') fail('Owner access required.');
         require_once __DIR__.'/business-backups.php';
@@ -271,6 +274,7 @@ try {
     if (in_array($op, ['sync', 'dailyOn', 'dailyOff', 'due'], true))
         reply(['portfolio' => portfolio($p, $op)]);
     if ($op === 'save' || $op === 'delete') {
+        if($modules!==null&&!array_intersect($modules,['1','2','3','4','7']))fail('No editable module selected.');
         $actor = trim($account['me']['name']) ?: ($account['me']['email'] ?: 'Administrator');
         if ($op === 'save') {
             // Upgrade existing logs before the write transaction. Older rows remain NULL.
@@ -300,6 +304,7 @@ try {
                 fail('Invalid ID');
             $get->execute([$id]);
             $old = $get->fetch();
+            if(!$old&&!moduleAllowed($modules,1))fail('Businesses access required.');
             if ((int) ($old['rev'] ?? 0) !== ($r['rev'] ?? -1))
                 fail('Record changed. Reload before saving.');
             if ($op === 'delete') {
@@ -311,6 +316,23 @@ try {
             if (!is_array($d) || count($d) > 150 || trim($d['name'] ?? '') === '')
                 fail('Business name required.');
             $prev = json_decode($old['data'] ?? '{}', true);
+            if($modules!==null){
+                if(array_key_exists('logo',$r)&&!moduleAllowed($modules,1))fail('Businesses access required.');
+                // Merge only permitted changes into the complete stored record.
+                $merged=$prev;
+                foreach($prev as $key=>$value){
+                    if(moduleAllowed($modules,7)&&preg_match('/^extraDomain[a-f0-9]{32}$/D',$key)&&!isset($d[$key]))unset($merged[$key]);
+                }
+                foreach($d as $key=>$value){
+                    $section=moduleField((string)$key);
+                    if($section!==null&&moduleAllowed($modules,$section)){
+                        $merged[$key]=$value;
+                    }elseif($value!==($prev[$key]??'')&&($value!==''||moduleRead($modules,(string)$key))){
+                        fail('Module access required.');
+                    }
+                }
+                $d=$merged;
+            }
             // Preserve the stored Google fields, including during workbook imports.
             foreach ($managedFields as $key) {
                 unset($d[$key]);
@@ -355,18 +377,25 @@ try {
         }
         $p->commit();
     }
+    if($modules!==null&&moduleAllowed($modules,0))$account['businessCount']=(int)$p->query('SELECT COUNT(*) FROM ace_business')->fetchColumn();
     $rows = [];
     foreach ($p->query('SELECT * FROM ace_business ORDER BY modified DESC,id') as $r) {
+        if($modules!==null&&!array_intersect($modules,['1','2','3','4','7','11','12','13']))continue;
         $data = json_decode($r['data'], true);
+        if($modules!==null)$data=array_filter($data,static fn($key)=>moduleRead($modules,(string)$key),ARRAY_FILTER_USE_KEY);
         $logo = $data['companyLogo'] ?? '';
         unset($data['companyLogo']);
         $rows[$r['id']] = ['logo' => $logo, 'id' => $r['id'], 'rev' => (int) $r['rev'], 'data' => $data, 'time' => (int) $r['modified'], 'log' => []];
     }
     foreach ($p->query('SELECT * FROM ace_log ORDER BY seq DESC') as $l) {
+        if($modules!==null){
+            $section=moduleField($l['fieldname']);
+            if($section===null||!moduleAllowed($modules,$section)||($section!==4&&!moduleAllowed($modules,9)))continue;
+        }
         if (isset($rows[$l['business']]))
             $rows[$l['business']]['log'][] = [$l['fieldname'], $l['before_value'], $l['after_value'], (int) $l['stamp'], $l['changed_by'] ?? null];
     }
-    $snapshot=portfolio($p);
+    $snapshot=moduleAllowed($modules,7)?portfolio($p):['domains'=>[]];
     if($account['me']['role']!=='owner'){
         // Keep unmatched domains and account configuration private.
         $linked=[];
@@ -381,7 +410,7 @@ try {
         }
         $snapshot=['domains'=>array_values(array_filter($snapshot['domains'],static fn($item)=>isset($linked[$item['domain']])))];
     }
-    reply(['speed'=>psiState($rows),'gbp'=>gbpConfig(),'analytics'=>gaState(),'searchConsole'=>scState(),'rows' => array_values($rows), 'portfolio' => $snapshot, 'account' => $account]);
+    reply(['speed'=>moduleAllowed($modules,13)?psiState($rows):[],'gbp'=>moduleAllowed($modules,4)?gbpConfig():[],'analytics'=>moduleAllowed($modules,12)?gaState():[],'searchConsole'=>moduleAllowed($modules,11)?scState():[],'rows' => array_values($rows), 'portfolio' => $snapshot, 'account' => $account]);
 } catch (PortfolioError $e) {
     fail($e->getMessage());
 } catch (Throwable $e) {

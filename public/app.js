@@ -77,6 +77,7 @@ async function save(items,op='save'){
 }
 function choices(list,v,blank){return [blank,...list].map((x,i)=>'<option value="'+(i?esc(x):'')+'" '+(i&&x===v?'selected':'')+'>'+esc(x)+'</option>').join('')}
 function pill(r,k){
+ if(!fieldAccess(k))return '&mdash;'
  let v=k==='gmb'?gbpDisplay(r).gmb:r.data[k]
  if(apiManaged(k)||(k==='gmb'&&gbpConfig.configured&&gbpReport.checked))return '<span class="pill '+tone(v)+'">'+esc(v||'—')+'</span>'
  return '<select aria-label="'+esc(labels[k])+'" '+(account?.me.role==="viewer"?"disabled ":"")+'data-id="'+r.id+'" data-key="'+k+'" class="pill '+tone(v)+'">'+choices(options[k],v,'—')+'</select>'}
@@ -168,19 +169,39 @@ function portfolioPages(n,max){
  for(let i=Math.max(1,num-2);i<=Math.min(max,num+2);i++)buttons+='<button data-a="bizPage:'+i+'" '+(num===i?'aria-current="page"':'')+'>'+i+'</button>'
  return '<div class="portfolioPages"><span>Showing '+(n?(num-1)*businessPageSize+1:0)+'–'+Math.min(num*businessPageSize,n)+' of '+n+' businesses</span><button aria-label="Previous" data-a="prev" '+(num===1?'disabled':'')+'>‹</button>'+buttons+'<button aria-label="Next" data-a="next" '+(num===max?'disabled':'')+'>›</button></div>'
 }
+const tabModules=[1,2,3,4,9,11]
+function fieldAccess(k){
+ if(['domainDate','provider','host','hostDate'].includes(k))return canAccess(7)
+ if(k==='ga')return canAccess(12)
+ if(scManaged.has(k))return canAccess(11)
+ if(k.includes('_'))return canAccess(3)
+ if(Object.hasOwn(groups[1][1],k))return canAccess(2)
+ if(Object.hasOwn(groups[0][1],k))return canAccess(1)
+ return canAccess(4)
+}
 function render(){
+ const restricted=Array.isArray(account?.me.modules)
+ const navigation=[0,1,2,13,11,12,3,4,7,...(isOwner()?[14]:[]),9,...(isOwner()?[10]:[]),6].filter(canAccess)
+ if(restricted&&!navigation.includes(page)){page=navigation[0]??0;num=1;filters={};metric=-1}
  applyAppearance()
  const cardMode=page===1,choice=cardMode?businessPageSize:tableSize()
  document.body.classList.toggle('portfolio',page===1)
  $('#search').placeholder=page===1?'Search businesses...':'Search all businesses.'
 
  $('h1').textContent=pages[page];$('#subtitle').textContent=(preview?'Preview · Changes reset on reload · ':'')+['Your businesses at a glance','Select a company to view its details','Domains, renewals and analytics','Manage six networks per business','Review saved details manually. Changes are not published to Google.','Based on saved statuses and dates','Dashboard preferences and integrations','Renewals and certificates',null,'Saved field changes across current businesses','Manage team members and access.','Search performance and sitemap status','Website traffic and engagement from GA4','Homepage audits for mobile and desktop','MetForm leads by business'][page];
- $('nav').innerHTML=[0,1,2,13,11,12,3,4,7,...(isOwner()?[14]:[]),9,...(isOwner()?[10]:[]),6].map(i=>(i===2?'<small>TRACKERS</small>':i===(isOwner()?14:9)?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
- $('#summary').hidden=page!==0;$('#summary').innerHTML=page?'':overview();$('#account').hidden=!preview;$('#account').textContent=preview?'Preview mode':'';
+ $('nav').innerHTML=navigation.map(i=>(i===2?'<small>TRACKERS</small>':i===(isOwner()?14:9)?'<small>MANAGEMENT</small>':'')+btn(icon([0,1,2,3,4,5,6,2,8,9,1,10,10,11,10][i])+pages[i],'go:'+i,i===page?'active':'')).join('');
+ $('#summary').hidden=page!==0||restricted;$('#summary').innerHTML=page||restricted?'':overview();$('#account').hidden=!preview;$('#account').textContent=preview?'Preview mode':'';
  const role=account?.me.role||(preview?'owner':'guest')
  document.body.dataset.role=role
  renderProfileMenu()
- $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer';startLeadAlerts();
+ $('#add').textContent=page===10?'+ Add user':page===7?'+ Add manual record':'+ Add Business';$('#add').hidden=[2,3,4].includes(page)||page===6||page===10||page===11||page===12||page===13||page===14||role==='viewer'||(restricted&&page!==7&&page!==1);startLeadAlerts();
+ if(restricted&&page===0){
+  $('#search').hidden=true;$('#focus').hidden=true;$('#focus').innerHTML=''
+  $('#cards').innerHTML=''
+  $('#subtitle').textContent='Your workspace'
+  $('#panel').innerHTML='<section class="pad"><h2>'+Number(account.businessCount||0)+' businesses</h2><div class="tools">'+navigation.filter(Boolean).map(i=>btn(pages[i],'go:'+i)).join('')+'</div></section>'
+  return
+ }
  $('#cards').innerHTML=page?'':kpis();$('#focus').hidden=!!page;$('#focus').innerHTML=page?'':focusList();
  $('#search').hidden=page===14||page===4
  if(page===4){renderGBP();return}
@@ -209,9 +230,13 @@ function render(){
  ['<span class="pill '+level+'">'+esc(text)+'</span>',date(r.time)],[],[esc(name||'-'),esc(state||'-'),esc(registered||'-'),esc(end||'-'),remaining(end)],[],entry?historyCells(entry):[],[],page===11?[link(d.url||d.website),esc(scResult(r)),p('gsc'),p('scMap'),esc(d.scDate||'—'),esc(d.scClicks||'—'),esc(d.scViews||'—'),searchCtr(d)==null?'—':searchCtr(d).toFixed(2)+'%',esc(d.scPosition||'—')]:[]][page];
  return [page===9?'<strong class="activityCompany">'+esc(d.name)+'</strong>':'<span class="tableLogo" role="img" aria-label="'+esc(d.name)+'" title="'+esc(d.name)+'">'+businessLogo(r)+'</span>',...cells,(page===7||reminderKey)?btn(synced||account?.me.role==='viewer'?'View Details':'Edit','domain:'+id+':'+(reminderKey||key),'link'):btn(page===1||([2,3,4].includes(page)&&account?.me.role!=='viewer')?'Edit':'View','view:'+id+':'+(target??({7:1,9:4,11:5}[page]??Math.max(0,page-1))),'link')+(page===1?btn('Delete','delete:'+id,'link'):'')]
  });
- $('#panel').innerHTML=(page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +(page===7&&isOwner()&&portfolio.configured&&!hostBusy?btn('Sync now','hp:sync'):'')+btn('Reorder','gridOrder')+btn('Filters','filters')+(page===11?'':btn('Import','import'))+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
+ $('#panel').innerHTML=(page===11?scPanel():'')+(page===1?businessToolbar():'<div class=tools><h2>'+(page?pages[page]:'Business overview')+' <span class=muted>('+list.length+')</span></h2>' + (metric>=0||Object.values(filters).some(Boolean)?btn('Clear filters ×','clear','link'):'') +(page===7&&isOwner()&&portfolio.configured&&!hostBusy?btn('Sync now','hp:sync'):'')+btn('Reorder','gridOrder')+btn('Filters','filters')+(page===11?'':btn('Import','import'))+btn('Export Excel','export')+'</div><div id=filters class="fields pad" style="display:none">'+Object.keys(options).filter(fieldAccess).map(k=>'<label>'+esc(k.includes('_')?k.split('_')[0]:labels[k])+'<select data-filter="'+k+'">'+choices(options[k],filters[k],'All')+'</select></label>').join('')+btn('Clear filters','clear')+'</div>')+(body.length?(page===1?businessCards(list):gridTable(activeGrid,body)):'<div class=empty>'+(rows.length?'No matching records':'Add your first business to start tracking.')+'</div>')+(cardMode?portfolioPages(list.length,max):tablePager(list.length,size,max,choice,'main',num,tableUnit()))
 
  if(page===1){
+  if(restricted){
+   for(const el of document.querySelectorAll('.bizBrand [data-a^="view:"]'))if(!canAccess(tabModules[+el.dataset.a.split(':')[2]]))el.remove()
+   for(const menu of document.querySelectorAll('.bizBrand details'))if(!menu.querySelector('button'))menu.remove()
+  }
   $('h1').insertAdjacentHTML('beforeend','<span>'+rows.length+'</span>')
  }
 }
@@ -219,6 +244,7 @@ function searchCtr(d){
  return d.scClicks && Number(d.scViews)>0 ? 100*Number(d.scClicks)/Number(d.scViews) : null
 }
 function field(k){
+ if(!fieldAccess(k))return ''
  if(apiManaged(k))return '<div><small>'+esc(labels[k])+'</small><p>'+esc(draft.data[k]||'—')+'</p></div>'
  let v=esc(draft.data[k]),type=k.endsWith('Date')?'date':/email/i.test(k)?'email':/phone|whatsapp/i.test(k)?'tel':['rating','reviews'].includes(k)?'number':'text',
  control=options[k]?'<select>'+choices(options[k],draft.data[k],'Not recorded')+'</select>':/notes|pending|internal|hours|areas/i.test(k)?'<textarea rows=3>'+v+'</textarea>':'<input type="'+type+'" value="'+v+'" '+(k==='rating'?'min=0 max=5 step=0.1':['reviews'].includes(k)?'min=0 step=1':'')+'>';
@@ -241,6 +267,7 @@ function trackerScope(){
  return null
 }
 function show(){
+ if(!canAccess(tabModules[tab])&&tab!==6)return
  const scope=trackerScope()
  if(scope)tab=scope.tab
  if([2,3,4].includes(page)&&!scope)return
@@ -271,7 +298,7 @@ function show(){
   drawer.scrollTop=0
   return
  }
- drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header>'+(scope?'':'<div class=tabs>'+['Business','Website','Social media','GMB','History','Search Console'].map((s,i)=>btn(s,'tab:'+i,i===tab?'blue':'')).join('')+'</div>')+'<div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
+ drawer.innerHTML='<header>'+(draft.rev?businessLogo(draft):'')+'<h2>'+esc(draft.rev?d.name:'Add Business')+'</h2><span></span>'+btn('✕','close')+'</header>'+(scope?'':'<div class=tabs>'+['Business','Website','Social media','GMB','History','Search Console'].map((s,i)=>canAccess(tabModules[i])?btn(s,'tab:'+i,i===tab?'blue':''):'').join('')+'</div>')+'<div class=pad><p>'+(draft.rev?'Updated '+date(draft.time):'Start with a business name.')+'</p>'+
  [logoControls()+group(0)+link(d.website)+btn('Copy contact details','contact','link'),(matched(d)?'<p>Hostinger expiry · '+esc(matched(d).expiry||'Unavailable')+' · Manual date below</p>':'')+group(1)+link(d.url),
  socialFields(),
  gmbFields(),
@@ -287,7 +314,7 @@ function valid(d,keys){
  if(!v)continue;
  if((options[k]&&!options[k].includes(v))||(k.endsWith('Date')&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))||(/url|website|gWeb|maps|booking/i.test(k)&&(!url(v)||/^(?!https?:)[a-z]+:/i.test(v)))||(k==='rating'&&!(+v>=0&&+v<=5))||(k==='reviews'&&!/^\d+$/.test(v)))throw Error('Check '+labels[k]+' for '+d.name)
  }}
-function go(i){page=Number(i)===5?0:Number(i);num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();}
+function go(i){if(!canAccess(+i))return;page=Number(i)===5?0:Number(i);num=1;metric=-1;filters={};if(innerWidth<=1050)document.body.classList.remove('fold');render();if(i===11)syncSearch();if(i===12)syncGA();}
 async function copy(v){try{await navigator.clipboard.writeText(v);notify('Copied')}catch{prompt('Copy details',v)}}
 document.onclick=async e=>{
  document.querySelectorAll('.portfolio #panel details[open]').forEach(el=>{if(!el.contains(e.target))el.open=false})
@@ -313,7 +340,7 @@ document.onclick=async e=>{
   break
  }
  case 'gbpSync':await syncGBP(true);break;
- case 'audit':openAudit(r);break;
+ case 'audit':if(canAccess(4))openAudit(r);break;
  case 'gbpFilter':gbpFilter=id;num=1;render();break;
  case 'gbpConnect':
   if(!confirm('Google requires Business Profile management permission. This tracker only reads profiles. Matched business details will be visible to workspace members. Continue?'))break
@@ -346,10 +373,10 @@ document.onclick=async e=>{
  const u=account.members[+id];if(!confirm((+u.enabled?'Disable ':'Enable ')+u.email+'?'))break
  try{await accountRequest('toggleUser',{email:u.email,enabled:!+u.enabled});if(await api())render()}catch(err){notify(err.message)}break}
 
- case 'socialEdit':editSocial(r,k);break;
+ case 'socialEdit':if(canAccess(3))editSocial(r,k);break;
  case 'socialCopy':copy(socialURL(r.data[k+'_url'],k));break;
  case 'socialReset':$('#search').value=query='';go(3);break;
- case 'domain':domainForm(r,k);break;
+ case 'domain':if(canAccess(7))domainForm(r,k);break;
  case 'hp':await hostOperation(id);break;
  case 'go':if(+id===6&&page===10&&isOwner()&&!account.mail){reportOwner=account.me.email;settingsTab='Email & SMTP'}go(+id);break;
  case 'logout':await api('logout');break;
